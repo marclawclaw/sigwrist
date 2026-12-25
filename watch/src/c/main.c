@@ -142,7 +142,7 @@ void on_status(Status status, const char *text) {
       if (text[0]) {
         notice_show(str(S_SIGNED_OUT), text, false);
       } else {
-        notice_show("Wristrix", str(S_SETUP), false);
+        notice_show("Signal Pebble", str(S_SETUP), false);
       }
       break;
     case STATUS_OFFLINE:
@@ -225,7 +225,7 @@ int main(void) {
   comm_init();
   list_window_push();
   if (s_by_message) {
-    chat_window_open(-1, "Wristrix");
+    chat_window_open(-1, "Signal Pebble");
   }
   prv_restart_idle();
   s_patience = app_timer_register(15000, prv_no_answer, NULL);

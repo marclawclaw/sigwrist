@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wristrix</string>
+    <string name="app_name">Signal Pebble</string>
     <string name="not_linked">Open your bridge’s web page on this phone and tap “Connect this phone”.</string>
     <string name="linked">Connected as %1$s\nvia %2$s</string>
     <string name="online">New messages open on your watch.</string>

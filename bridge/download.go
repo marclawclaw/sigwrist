@@ -7,12 +7,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 )
 
 var downloadTypes = map[string]string{
-	"wristrix.pbw": "application/octet-stream",
-	"wristrix.apk": "application/vnd.android.package-archive",
+	"signal-pebble.pbw": "application/octet-stream",
+	"signal-pebble.apk": "application/vnd.android.package-archive",
 }
 
 func (b *Bridge) downloads() []string {
@@ -32,25 +31,55 @@ func (b *Bridge) download(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(b.cfg.Downloads, name))
+	path := filepath.Join(b.cfg.Downloads, name)
+	info, err := os.Stat(path)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	if name == "wristrix.pbw" {
-		if data, err = withAddress(data, b.cfg.BaseURL.String()); err != nil {
+	// Anybody may ask, so nothing is put into memory for each request
+	var content io.ReadSeeker
+	if name == "signal-pebble.pbw" {
+		data, err := b.watchApp(path, info)
+		if err != nil {
 			b.fail(w, r, err)
 			return
 		}
+		content = bytes.NewReader(data)
+	} else {
+		f, err := os.Open(path)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		content = f
 	}
 	w.Header().Set("Content-Type", kind)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-	_, _ = w.Write(data)
+	http.ServeContent(w, r, name, info.ModTime(), content)
 }
 
 // serverPlaceholder stands in the watch app's phone code where this bridge's address belongs.
 const serverPlaceholder = "https://bridge.invalid"
+
+// watchApp makes the app with this bridge's address once, and again when the file has changed.
+func (b *Bridge) watchApp(path string, info os.FileInfo) ([]byte, error) {
+	b.app.Lock()
+	defer b.app.Unlock()
+	if b.app.made == nil || !b.app.from.Equal(info.ModTime()) {
+		original, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		made, err := withAddress(original, b.cfg.BaseURL.String())
+		if err != nil {
+			return nil, err
+		}
+		b.app.made, b.app.from = made, info.ModTime()
+	}
+	return b.app.made, nil
+}
 
 // withAddress puts this bridge's address into the watch app, so that nobody has to type it.
 func withAddress(pbw []byte, address string) ([]byte, error) {

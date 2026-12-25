@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/SherClockHolmes/webpush-go"
-	"maunium.net/go/mautrix/id"
 )
 
-// Push sends Web Push notifications, for people without another Matrix app that notifies them.
+// Push sends Web Push notifications, for people whose Signal app does not notify them.
 type Push struct {
 	b      *Bridge
 	public string
@@ -55,17 +54,17 @@ func (p *Push) allowed(endpoint string) bool {
 		slices.ContainsFunc(pushSuffixes, func(s string) bool { return strings.HasSuffix(u.Host, s) }))
 }
 
-func (p *Push) subscribe(user id.UserID, sub *webpush.Subscription) error {
+func (p *Push) subscribe(user UserID, device int64, sub *webpush.Subscription) error {
 	if !p.allowed(sub.Endpoint) || sub.Keys.Auth == "" || sub.Keys.P256dh == "" {
 		return errors.New("unknown push service")
 	}
 	b, _ := json.Marshal(sub)
-	_, err := p.b.store.db.Exec(`INSERT INTO push (endpoint, user_id, sub, created_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, sub = excluded.sub, error = ''`, sub.Endpoint, user, string(b), now())
+	_, err := p.b.store.db.Exec(`INSERT INTO push (endpoint, user_id, device, sub, created_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, device = excluded.device, sub = excluded.sub, error = ''`, sub.Endpoint, user, device, string(b), now())
 	return err
 }
 
-func (p *Push) unsubscribe(user id.UserID, endpoint string) error {
+func (p *Push) unsubscribe(user UserID, endpoint string) error {
 	_, err := p.b.store.db.Exec(`DELETE FROM push WHERE user_id = ? AND endpoint = ?`, user, endpoint)
 	return err
 }
@@ -77,7 +76,7 @@ type pushStatus struct {
 	sub      webpush.Subscription
 }
 
-func (p *Push) list(user id.UserID) (out []pushStatus) {
+func (p *Push) list(user UserID) (out []pushStatus) {
 	rows, err := p.b.store.db.Query(`SELECT endpoint, ok_at, error, sub FROM push WHERE user_id = ?`, user)
 	if err != nil {
 		return
@@ -105,7 +104,7 @@ type pushNote struct {
 // browsers hand it to the worker, see sw.js. https://webkit.org/blog/16535/meet-declarative-web-push/
 func (p *Push) payload(note pushNote) []byte {
 	if note.Title == "" {
-		note.Title = "Matrix" // without a title Safari drops it
+		note.Title = "Signal" // without a title Safari drops it
 	}
 	note.Navigate = p.b.cfg.BaseURL.JoinPath("/").String()
 	b, _ := json.Marshal(map[string]any{"web_push": 8030, "notification": note})
@@ -116,7 +115,7 @@ func (p *Push) payload(note pushNote) []byte {
 const watchHeadStart = 6 * time.Second
 
 // deliver sends one message to the user's browsers, unless the watch is showing it already.
-func (p *Push) deliver(user id.UserID, in *Incoming) {
+func (p *Push) deliver(user UserID, in *Incoming) {
 	if (p.b.hub.pluginActive(user) || p.b.hub.isOnline(user, "watch")) && p.b.hub.waitShown(user, in.Seq, watchHeadStart) {
 		return
 	}
@@ -127,24 +126,24 @@ func (p *Push) deliver(user id.UserID, in *Incoming) {
 	p.send(user, note)
 }
 
-func (p *Push) signInAgain(user id.UserID) {
-	note := pushNote{Title: "Wristrix", Body: "Please sign in again to keep getting messages.", Tag: "sign-in"}
+func (p *Push) signInAgain(user UserID) {
+	note := pushNote{Title: "Signal Pebble", Body: "Please link Signal again to keep getting messages.", Tag: "sign-in"}
 	if p.b.store.settings(user).Lang == "de" {
-		note.Body = "Bitte melde dich neu an, um weiter Nachrichten zu bekommen."
+		note.Body = "Bitte verknüpfe Signal neu, um weiter Nachrichten zu bekommen."
 	}
 	p.send(user, note)
 }
 
 // send returns how many browsers accepted the notification.
-func (p *Push) send(user id.UserID, note pushNote) (sent int) {
+func (p *Push) send(user UserID, note pushNote) (sent int) {
 	payload := p.payload(note)
 	for _, s := range p.list(user) {
 		err := p.sendOne(&s.sub, payload)
 		if errors.Is(err, errPushGone) {
 			_ = p.unsubscribe(user, s.Endpoint)
-			p.b.log.Info().Stringer("user", user).Msg("Removed an expired push subscription")
+			p.b.log.Info().Str("user", string(user)).Msg("Removed an expired push subscription")
 		} else if err != nil {
-			p.b.log.Warn().Err(err).Stringer("user", user).Msg("Push failed")
+			p.b.log.Warn().Err(err).Str("user", string(user)).Msg("Push failed")
 			_, _ = p.b.store.db.Exec(`UPDATE push SET error = ? WHERE endpoint = ?`, err.Error(), s.Endpoint)
 		} else {
 			sent++

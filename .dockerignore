@@ -3,4 +3,4 @@
 !bridge/*.go
 !bridge/go.*
 !bridge/web
-!dist/wristrix.*
+!dist/signal-pebble.*

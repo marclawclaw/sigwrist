@@ -1,19 +1,19 @@
 {
-  "name": "wristrix",
-  "author": "gymnae",
-  "version": "0.7.5",
-  "description": "Matrix messages on your Pebble: read, speak a reply, react.",
+  "name": "signal-pebble",
+  "author": "marclawclaw",
+  "version": "0.1.0",
+  "description": "Signal messages on your Pebble: read, speak a reply, react.",
   "keywords": [
     "pebble-app",
-    "matrix",
+    "signal",
     "chat"
   ],
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Wristrix",
-    "uuid": "b58637ec-1436-49d6-8315-b5e3ffc25e22",
+    "displayName": "Signal Pebble",
+    "uuid": "acb94093-68c2-4255-b87e-0c3da71dfeae",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
@@ -31,7 +31,7 @@
     "usesPermissions": [
       {
         "name": "Internet",
-        "reason": "To talk to your Matrix bridge",
+        "reason": "To talk to your own bridge",
         "required": true
       },
       {
@@ -41,13 +41,13 @@
       }
     ],
     "plugin": {
-      "description": "Unread Matrix messages, with replies from the notification.",
+      "description": "Unread Signal messages, with replies from the notification.",
       "script": "src/plugin/plugin.js",
       "sources": [
         {
           "category": "messages",
           "items": [
-            "matrix"
+            "signal"
           ],
           "properties": {
             "name": [
@@ -65,7 +65,7 @@
       "actions": [
         {
           "name": "reply",
-          "description": "Reply to a Matrix message.",
+          "description": "Reply to a Signal message.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -84,7 +84,7 @@
         },
         {
           "name": "react",
-          "description": "React to a Matrix message.",
+          "description": "React to a Signal message.",
           "parameters": {
             "type": "object",
             "properties": {

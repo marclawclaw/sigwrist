@@ -632,7 +632,7 @@ static bool prv_too_soon(void) {
   return past >= 0 && past <= 1 && past * 1000 + ms - s_shown_ms < 500;
 }
 
-// The wearer has seen the messages, so the other Matrix apps may know. A message that opened the app is not
+// The wearer has seen the messages, so the other Signal devices may know. A message that opened the app is not
 // read as long as nobody does anything: the watch may be off the wrist.
 static void prv_read(void) {
   if (!s_unread || !s_chat.count) {

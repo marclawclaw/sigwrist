@@ -2,52 +2,46 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Wristrix puts Matrix chats on Pebble watches (Pebble Time 2 = `emery`, Pebble Round 2 = `gabbro`, Pebble 2 Duo = `flint`).
-Three parts: a self-hosted Go server (the *bridge*), a Pebble watch app (C + PebbleKit JS), and an Android app (Kotlin).
+Signal Pebble puts Signal chats on Pebble watches (Pebble Time 2 = `emery`, Pebble Round 2 = `gabbro`, Pebble 2 Duo = `flint`).
+It is a fork of Wristrix (Matrix; remote `upstream`). Three parts: a self-hosted Go server (the *bridge*), a Pebble watch app
+(C + PebbleKit JS), and an Android app (Kotlin).
 
 ## Commands
 
 ```sh
-# Bridge (Go). The build tags are required everywhere: goolm (pure-Go Olm) and sqlite_fts5.
 cd bridge
 test -z "$(gofmt -l .)"                      # CI fails on unformatted code
-go vet -tags "goolm sqlite_fts5" .
-go test -tags "goolm sqlite_fts5" .
-go test -tags "goolm sqlite_fts5" -run TestFormatting .   # one test
+go vet . && go test -race .                  # end-to-end tests use a pretend Signal
+SIGNAL_CLI=/path/to/signal-cli go test .     # also tries the real signal-cli, without an account
+go test -run TestName .                      # one test
 
 # Phone-side JS of the watch app (no npm install needed, plain node:test)
 node --test watch/test/*.test.js
-node --test --test-name-pattern 'pattern' watch/test/core.test.js
+cd watch && pebble build                     # Pebble SDK
 ```
 
-Everything else needs Docker (see the scripts' header comments for usage):
-
-- `test/run.sh [oidc|synapse|sso|all]` — integration tests (`TestBridge`, `TestDelegated`, `TestPeople`, `TestGroups`,
-  `TestDeviceCheck`)
-  against real homeservers (Continuwuity/Synapse, optionally behind Dex). Without `TEST_HOMESERVER` these tests skip, so
-  a plain `go test` only runs unit tests. Extra args go to the test binary, e.g. `test/run.sh -test.run TestPeople`.
-- `test/run.sh demo` — keeps a pretend world (`demo_test.go`, `TEST_DEMO`) at `http://demo:8080`; then
-  `test/emulator.sh start emery|gabbro|flint`, `emulator.sh shot FILE`, `emulator.sh demo 'say?who=…'` drive a watch emulator.
-  `test/tour.sh`, `test/store.sh` (appstore screenshots), `test/android.sh` build on this.
-- All `test/` scripts share the same containers and network. Any `run.sh` call first removes them, so an integration run
-  ends a running demo world. `run.sh` also needs Go on the host. `run.sh stop` cleans up.
-- `test/web.sh DIR` — checks the web page in Playwright against the built image.
-- `./build.sh [apps]` — builds `dist/wristrix.pbw` (Pebble SDK in Docker), `dist/wristrix.apk` (`android/build.sh`, also runs
-  Android unit tests) and the bridge image. The Dockerfile copies both apps from `dist/` into the image, so the image needs
-  them built first.
+- `./build.sh [apps]` builds both apps and the bridge image in Docker. The image needs the apps in `dist/` first.
+- `test/fake-signal-cli` stands in for signal-cli with invented people: start the bridge with `SIGNAL_CLI` set to its full path
+  and `ALLOWED_ACCOUNTS=+15550100`, plus a `SETUP_PASSWORD`, then use the web page and `pebble install --emulator emery`.
 
 ## Architecture
 
-**Bridge (`bridge/`, single `package main`).** A full Matrix client per user built on mautrix `hicli`: each user has their own
-SQLite database (chats, messages, E2EE keys), while `store.go` holds only the bridge's own data (users, linked devices,
-push subscriptions, notification queue). `Bridge` (main.go) owns per-user `Account`s (account.go). `api.go` has all HTTP
-routes: `/web/*` for the browser page in `bridge/web/` (sign-in via OAuth/OIDC, password or SSO in login.go; device
-verification by emoji/QR/recovery key in check.go), `/api/*` for watches and phones (pairing codes, chats, send, read,
-pictures, `/api/ws` live socket). `hub.go` fans live events out to connected devices and dedupes so a message buzzes once.
-`hushed()` in account.go decides which group messages notify
-(pause, mentions, favourites), for all devices: clients don't repeat that decision.
+**Bridge (`bridge/`, single `package main`).** `signal.go` runs one `signal-cli jsonRpc` child for all accounts over
+stdin/stdout, behind the small `Signal` interface: keep everything Signal-specific there, as a version without a server may
+come later. signal-cli keeps no history, so `chats.go` is the message store, one SQLite file per user; `store.go` holds the bridge's own data (users, devices, push
+subscriptions, notification queue). `Bridge` (main.go) owns per-user `Account`s (account.go). `received()` runs on the
+goroutine that reads from signal-cli and must never call signal-cli, or both wait forever.
+`link.go`: linking by QR code, the allowlist, and sign-in with a code sent to Note to Self. `ids.go`: chat IDs are `g:<group>`
+or `u:<account ID>`. `api.go` has all HTTP routes: `/web/*` for the page in `bridge/web/`, `/api/*` for watches and phones.
+`hub.go` fans live events out to connected devices and dedupes so a message buzzes once. `hushed()` in account.go decides which
+messages notify, for all devices: clients don't repeat that decision.
 `push.go` does Web Push. `/get/{file}` (download.go) serves the `.pbw`/`.apk`, rewriting the `.pbw` so it carries this
 bridge's address (the placeholder `https://bridge.invalid` in the JS). Config is all env vars (config.go, `deploy/.env.example`).
+
+Promises to users that code must keep: disappearing messages are deleted on time, view-once content is never stored, message
+content and codes are never logged, only `ALLOWED_ACCOUNTS` can link and only with `SETUP_PASSWORD`, `TRUST_PROXY` is off by default. `files.go` deletes what
+signal-cli downloads and no message needs. Requests that need a long secret have no rate limit (`free`), because strangers could
+use one to lock people out.
 
 **Bridge → watch text pipeline.** The watch has tight memory and limited fonts, so the bridge prepares text: `glyphs.go`
 replaces characters the watch fonts can't draw; `rich.go` encodes formatting as one-byte marks that `watch/src/c/rich.c`
@@ -73,12 +67,9 @@ local-network hosts; everything else is upgraded to https. Change both together.
 
 ## Conventions
 
-- One version for everything: `version` in `watch/package.json` (Android reads it too). Releases are tags `vX.Y.Z` that must
-  match it; CI (`.github/workflows/build.yml`) then publishes the image and apps. The appstore upload is a separate manual
-  step (README, "Releasing"): use the `.pbw` of the GitHub release, never one downloaded from a bridge, which has that
-  bridge's address in it.
-- Bridges are updated by whoever hosts them, before the new watch app reaches the store. `android/signing/` holds the key
-  that updates must be signed with: never delete or regenerate it.
+- One version for everything: `version` in `watch/package.json` (Android reads it too). `android/signing/` holds the key that
+  updates must be signed with: never delete or regenerate it.
+- Never use Signal's logo or suggest that Signal made this. Credit Wristrix; everything stays AGPL-3.0.
 - UI strings exist in English and German (web page, watch, Android `values-de`); add both.
-- User-facing docs (README.md, PRIVACY.md, `store/listing.md`) and code comments are written in short, plain language that
+- User-facing docs (README.md, PRIVACY.md) and code comments are written in short, plain language that
   describes behaviour from the wearer's point of view; match that style.

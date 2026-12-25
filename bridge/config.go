@@ -6,26 +6,31 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
-
-	"maunium.net/go/mautrix/id"
+	"time"
 )
 
 // Config is read from environment variables, see deploy/.env.example.
 type Config struct {
-	Listen      string
-	BaseURL     *url.URL
-	DataDir     string
-	Downloads   string // folder with the watch and Android app, offered on the web page
-	MasterKey   []byte
-	Homeservers []string          // server names that may sign in
-	Users       []string          // optional user ID patterns, e.g. @anna:example.org or @*:example.org
-	ServerURLs  map[string]string // fixed client API URLs, skips .well-known discovery
-	TrustProxy  bool              // take the client address from X-Forwarded-For
-	PushHosts   []string          // extra Web Push origins, for tests
-	LogLevel    string
+	Listen     string
+	BaseURL    *url.URL
+	DataDir    string
+	Downloads  string // folder with the watch and Android app, offered on the web page
+	MasterKey  []byte
+	Accounts   []string      // phone numbers or account IDs that may link
+	SignalCLI  string        // the program
+	Password   string        // must be known to link an account or to ask for a sign-in code
+	Keep       time.Duration // how long messages stay on the bridge
+	TrustProxy bool          // take the client address from X-Forwarded-For
+	PushHosts  []string      // extra Web Push origins, for tests
+	LogLevel   string
 }
+
+// signalDir is where signal-cli keeps its keys and attachments.
+func (c *Config) signalDir() string { return filepath.Join(c.DataDir, "signal") }
 
 func list(s string) (out []string) {
 	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
@@ -43,30 +48,40 @@ func envOr(key, def string) string {
 
 func loadConfig() (*Config, error) {
 	c := &Config{
-		Listen:      envOr("LISTEN", ":8080"),
-		DataDir:     envOr("DATA_DIR", "./data"),
-		Downloads:   envOr("DOWNLOAD_DIR", "./downloads"),
-		Homeservers: list(os.Getenv("ALLOWED_HOMESERVERS")),
-		Users:       list(os.Getenv("ALLOWED_USERS")),
-		ServerURLs:  map[string]string{},
-		TrustProxy:  envOr("TRUST_PROXY", "true") == "true",
-		PushHosts:   list(os.Getenv("PUSH_EXTRA_ORIGINS")),
-		LogLevel:    envOr("LOG_LEVEL", "info"),
+		Listen:     envOr("LISTEN", ":8080"),
+		DataDir:    envOr("DATA_DIR", "./data"),
+		Downloads:  envOr("DOWNLOAD_DIR", "./downloads"),
+		SignalCLI:  envOr("SIGNAL_CLI", "signal-cli"),
+		Password:   strings.TrimSpace(os.Getenv("SETUP_PASSWORD")),
+		TrustProxy: envOr("TRUST_PROXY", "false") == "true",
+		PushHosts:  list(os.Getenv("PUSH_EXTRA_ORIGINS")),
+		LogLevel:   envOr("LOG_LEVEL", "info"),
 	}
 	var err error
 	if c.BaseURL, err = url.Parse(strings.TrimRight(os.Getenv("BASE_URL"), "/")); err != nil || c.BaseURL.Host == "" {
 		return nil, errors.New("BASE_URL must be the public address, e.g. https://pebble.example.org")
 	}
-	if len(c.Homeservers) == 0 {
-		return nil, errors.New("ALLOWED_HOMESERVERS must name at least one server, e.g. example.org")
-	}
-	for _, pair := range list(os.Getenv("HOMESERVER_URLS")) {
-		name, u, ok := strings.Cut(pair, "=")
-		if !ok {
-			return nil, fmt.Errorf("HOMESERVER_URLS: %q is not name=url", pair)
+	// Numbers may be written with spaces, so only commas and line breaks separate them
+	for _, account := range strings.FieldsFunc(os.Getenv("ALLOWED_ACCOUNTS"), func(r rune) bool { return r == ',' || r == '\n' }) {
+		if account = strings.TrimSpace(account); account == "" {
+			continue
 		}
-		c.ServerURLs[name] = strings.TrimRight(u, "/")
+		if !strings.HasPrefix(account, "+") && !accountID.MatchString(account) {
+			return nil, fmt.Errorf("ALLOWED_ACCOUNTS: %q is neither a number like +4915112345678 nor an account ID", account)
+		}
+		c.Accounts = append(c.Accounts, account)
 	}
+	if len(c.Accounts) == 0 {
+		return nil, errors.New("ALLOWED_ACCOUNTS must name at least one phone number, e.g. +4915112345678")
+	}
+	if len(c.Password) < 16 {
+		return nil, errors.New("SETUP_PASSWORD must have at least 16 characters, best random ones: openssl rand -hex 16")
+	}
+	days, err := strconv.Atoi(envOr("KEEP_DAYS", "30"))
+	if err != nil || days < 1 || days > 3650 {
+		return nil, errors.New("KEEP_DAYS must be a number of days, e.g. 30")
+	}
+	c.Keep = time.Duration(days) * 24 * time.Hour
 	key := os.Getenv("MASTER_KEY")
 	if file := os.Getenv("MASTER_KEY_FILE"); file != "" {
 		b, err := os.ReadFile(file)
@@ -82,21 +97,16 @@ func loadConfig() (*Config, error) {
 	return c, nil
 }
 
-// allowed says whether a Matrix user may use this bridge.
-func (c *Config) allowed(user id.UserID) bool {
-	_, server, err := user.ParseAndValidateRelaxed()
-	if err != nil {
-		return false
-	}
-	ok := false
-	for _, s := range c.Homeservers {
-		ok = ok || strings.EqualFold(s, server)
-	}
-	if !ok || len(c.Users) == 0 {
-		return ok
-	}
-	for _, pattern := range c.Users {
-		if match, _ := path.Match(pattern, string(user)); match {
+var accountID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+
+// allowed says whether a Signal account may use this bridge.
+func (c *Config) allowed(number string, user UserID) bool {
+	for _, account := range c.Accounts {
+		if strings.HasPrefix(account, "+") {
+			if number != "" && digits(account) == digits(number) {
+				return true
+			}
+		} else if strings.EqualFold(account, string(user)) {
 			return true
 		}
 	}

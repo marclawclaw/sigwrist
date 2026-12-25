@@ -2,10 +2,8 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -15,16 +13,13 @@ import (
 	_ "image/png"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
-	"maunium.net/go/mautrix/event"
-	"maunium.net/go/mautrix/id"
-
-	"go.mau.fi/gomuks/pkg/hicli/database"
 )
 
 // Pictures for the watch: scaled down to the pixel and dithered to the few colours it has.
@@ -36,50 +31,26 @@ type Picture struct {
 	Caption string `json:"caption"` // what else there is to read; the message's text also says "Photo"
 }
 
-type pictureFile struct {
-	url id.ContentURIString
-	key *event.EncryptedFileInfo
+// canShow says whether a kind of picture can be read here.
+func canShow(contentType string) bool {
+	return slices.Contains([]string{"image/jpeg", "image/png", "image/gif", "image/webp"}, contentType)
 }
 
-func (f pictureFile) there() bool { return f.url != "" || f.key != nil }
-
 // pictureOf returns nil if a message has nothing to look at.
-func pictureOf(evt *database.Event) (p *Picture, full, small pictureFile) {
-	if t := evt.GetType(); t != event.EventMessage && t != event.EventSticker || evt.RedactedBy != "" {
-		return
+func pictureOf(e *Entry) *Picture {
+	if e.File == "" {
+		return nil
 	}
-	var c event.MessageEventContent
-	if json.Unmarshal(evt.GetContent(), &c) != nil {
-		return
-	}
-	sticker := evt.GetType() == event.EventSticker
-	if c.MsgType != event.MsgImage && c.MsgType != event.MsgVideo && !sticker {
-		return
-	}
-	p = &Picture{}
-	if i := c.GetInfo(); i != nil {
-		p.W, p.H = i.Width, i.Height
-		small = pictureFile{i.ThumbnailURL, i.ThumbnailFile}
-	}
-	if c.MsgType != event.MsgVideo {
-		full = pictureFile{c.URL, c.File}
-	}
-	if !full.there() && !small.there() {
-		return nil, full, small
-	}
+	p := &Picture{W: e.Width, H: e.Height, Caption: shorten(e.Text, 1000)}
 	if p.W <= 0 || p.H <= 0 || p.W > 1<<16 || p.H > 1<<16 {
 		p.W, p.H = 0, 0
 	}
-	if !sticker && c.FileName != "" && c.FileName != c.Body {
-		c.RemoveReplyFallback()
-		p.Caption, _ = bodyOf(&c)
-	}
-	return
+	return p
 }
 
 const (
 	maxPictureBytes  = 20 << 20
-	maxPicturePixels = 24_000_000
+	maxPicturePixels = 13_000_000 // Signal makes photos no bigger than 4096 x 3072
 	maxPictureCache  = 200
 )
 
@@ -134,15 +105,10 @@ func (b *Bridge) apiPicture(w http.ResponseWriter, r *http.Request, a *Account) 
 	} else if width < 8 || height < 8 || width > 260 || height > 260 {
 		return userError("bad_request")
 	}
-	ctx := a.ctx(r.Context())
-	evt, err := a.cli.DB.Event.GetByRowID(ctx, database.EventRowID(msg))
+	e, err := a.chats.entry(msg)
 	if err != nil {
 		return err
-	} else if evt == nil || evt.RoomID != room {
-		return errNotFound
-	}
-	p, full, small := pictureOf(evt)
-	if p == nil {
+	} else if e.Chat != room || e.File == "" {
 		return errNotFound
 	}
 	mono := q.Get("colors") == "2"
@@ -156,14 +122,7 @@ func (b *Bridge) apiPicture(w http.ResponseWriter, r *http.Request, a *Account) 
 		defer b.pictures.work.Unlock()
 		img := b.pictures.closeUp
 		if !closer || b.pictures.closeUpKey != photo {
-			if closer {
-				img, err = a.fetchPicture(ctx, full, small)
-			} else {
-				img, err = a.fetchSmallPicture(ctx, full, small)
-			}
-			if errors.Is(err, context.Canceled) {
-				return err
-			} else if err != nil {
+			if img, err = b.loadPicture(e.File); err != nil {
 				a.log.Warn().Err(err).Msg("Cannot show picture")
 				return errNotFound
 			}
@@ -197,63 +156,22 @@ func (b *Bridge) apiPicture(w http.ResponseWriter, r *http.Request, a *Account) 
 	return nil
 }
 
-// fetchSmallPicture prefers a smaller version, which is plenty for a watch.
-func (a *Account) fetchSmallPicture(ctx context.Context, full, small pictureFile) (img image.Image, err error) {
-	if small.there() {
-		if img, err = a.loadPicture(ctx, small, false); err == nil {
-			return
-		}
-	}
-	if full.key == nil && full.url != "" {
-		if img, err = a.loadPicture(ctx, full, true); err == nil {
-			return
-		}
-	}
-	if full.there() {
-		return a.loadPicture(ctx, full, false)
-	}
-	return
-}
-
-// fetchPicture prefers the original, to look at it closely. Some are too big, and videos have none.
-func (a *Account) fetchPicture(ctx context.Context, full, small pictureFile) (image.Image, error) {
-	if full.there() {
-		if img, err := a.loadPicture(ctx, full, false); err == nil || errors.Is(err, context.Canceled) {
-			return img, err
-		}
-	}
-	return a.fetchSmallPicture(ctx, full, small)
-}
-
-func (a *Account) loadPicture(ctx context.Context, f pictureFile, thumbnail bool) (image.Image, error) {
-	address := f.url
-	if f.key != nil {
-		address = f.key.URL
-	}
-	uri, err := address.Parse()
+func (b *Bridge) loadPicture(name string) (image.Image, error) {
+	root, err := b.signalFiles()
 	if err != nil {
 		return nil, err
 	}
-	var res *http.Response
-	if thumbnail {
-		res, err = a.cli.Client.DownloadThumbnail(ctx, uri, 480, 480)
-	} else {
-		res, err = a.cli.Client.Download(ctx, uri)
-	}
+	defer root.Close()
+	f, err := root.Open(name)
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxPictureBytes+1))
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxPictureBytes+1))
 	if err != nil {
 		return nil, err
 	} else if len(data) > maxPictureBytes {
 		return nil, errors.New("too big")
-	}
-	if f.key != nil {
-		if err = f.key.DecryptInPlace(data); err != nil {
-			return nil, err
-		}
 	}
 	return decodePicture(data)
 }

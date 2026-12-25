@@ -3,17 +3,18 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/json"
 	"io"
 	"net/url"
 	"strings"
 	"testing"
-
-	"maunium.net/go/mautrix/event"
-	"maunium.net/go/mautrix/id"
-
-	"go.mau.fi/gomuks/pkg/hicli/database"
 )
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
 
 func TestDownloadCarriesAddress(t *testing.T) {
 	var in bytes.Buffer
@@ -40,28 +41,6 @@ func TestDownloadCarriesAddress(t *testing.T) {
 	}
 }
 
-func TestAllowed(t *testing.T) {
-	for _, c := range []struct {
-		servers, users []string
-		user           id.UserID
-		want           bool
-	}{
-		{[]string{"example.org"}, nil, "@anna:example.org", true},
-		{[]string{"example.org"}, nil, "@anna:Example.org", true},
-		{[]string{"example.org"}, nil, "@anna:evil.org", false},
-		{[]string{"example.org"}, nil, "@anna:example.org.evil.org", false},
-		{[]string{"example.org"}, nil, "anna", false},
-		{[]string{"example.org"}, []string{"@anna:example.org"}, "@anna:example.org", true},
-		{[]string{"example.org"}, []string{"@anna:example.org"}, "@ben:example.org", false},
-		{[]string{"example.org"}, []string{"@anna:other.org"}, "@anna:other.org", false},
-		{[]string{"example.org"}, []string{"@*:example.org"}, "@ben:example.org", true},
-	} {
-		if got := (&Config{Homeservers: c.servers, Users: c.users}).allowed(c.user); got != c.want {
-			t.Errorf("%v: %v", c, got)
-		}
-	}
-}
-
 func TestPushOnlyToPushServices(t *testing.T) {
 	p := &Push{b: &Bridge{cfg: &Config{}}}
 	for endpoint, want := range map[string]bool{
@@ -72,80 +51,6 @@ func TestPushOnlyToPushServices(t *testing.T) {
 		if p.allowed(endpoint) != want {
 			t.Errorf("%s should be %v", endpoint, want)
 		}
-	}
-}
-
-func TestDescribe(t *testing.T) {
-	for content, want := range map[string]string{
-		`{"msgtype":"m.text","body":" Hallo "}`: "Hallo",
-		`{"msgtype":"m.text","body":"> <@a:b> old\n\nnew","format":"org.matrix.custom.html","formatted_body":"<mx-reply>x</mx-reply>new","m.relates_to":{"m.in_reply_to":{"event_id":"$x"}}}`: "new",
-		`{"msgtype":"m.image","body":"IMG_1.jpg"}`:                                                     "Foto",
-		`{"msgtype":"m.image","body":"Schau mal","filename":"IMG_1.jpg"}`:                              "Foto: Schau mal",
-		`{"msgtype":"m.audio","body":"x.ogg","info":{"duration":65000},"org.matrix.msc3245.voice":{}}`: "Sprachnachricht 1:05",
-		`{"msgtype":"m.file","body":"rechnung.pdf"}`:                                                   "Datei rechnung.pdf",
-		`{"msgtype":"m.emote","body":"winkt"}`:                                                         "* winkt",
-	} {
-		evt := &database.Event{Type: event.EventMessage.Type, Content: json.RawMessage(content)}
-		if got := describe(evt, "de"); got != want {
-			t.Errorf("%s: %q", content, got)
-		}
-	}
-	if got := describe(&database.Event{Type: event.EventEncrypted.Type}, "en"); got != "Encrypted message" {
-		t.Error(got)
-	}
-	if got := describe(&database.Event{Type: event.EventReaction.Type}, "en"); got != "" {
-		t.Error(got)
-	}
-}
-
-func TestRepliesTo(t *testing.T) {
-	for content, want := range map[string]id.EventID{
-		`{"body":"a"}`: "",
-		`{"body":"a","m.relates_to":{"m.in_reply_to":{"event_id":"$x"}}}`:                                                              "$x",
-		`{"body":"a","m.relates_to":{"rel_type":"m.thread","event_id":"$t","is_falling_back":true,"m.in_reply_to":{"event_id":"$x"}}}`: "",
-		`{"body":"a","m.relates_to":{"rel_type":"m.thread","event_id":"$t","m.in_reply_to":{"event_id":"$x"}}}`:                        "$x",
-		`{"body":"a","m.relates_to":"nonsense"}`:                                                                                       "",
-	} {
-		evt := &database.Event{Type: event.EventMessage.Type, Content: json.RawMessage(content)}
-		if got := repliesTo(evt); got != want {
-			t.Errorf("%s: %q", content, got)
-		}
-		evt = &database.Event{Type: event.EventEncrypted.Type, Content: json.RawMessage(`{}`), Decrypted: json.RawMessage(content),
-			LastEditRef: &database.Event{Content: json.RawMessage(`{"m.new_content":{"body":"b"}}`)}}
-		if got := repliesTo(evt); got != want {
-			t.Errorf("edited, %s: %q", content, got)
-		}
-	}
-}
-
-func TestFormatting(t *testing.T) {
-	show := strings.NewReplacer("\x01", "{b}", "\x02", "{i}", "\x03", "{s}", "\x04", "{u}", "\x05", "{c}", "\x06", "{q}", "\x07", "{p}", "\x08", "{>}")
-	for in, want := range map[string][2]string{
-		`That is <strong>really <em>very</em></strong> good`:                                {"That is really very good", "That is {b}really {i}very{b}{i} good"},
-		`<strong>Bold</strong>, <del>gone</del> <u>under</u>`:                               {"Bold, gone under", "{b}Bold{b}, {s}gone{s} {u}under"},
-		"<p>One</p>\n<p>Two<br>Three</p>":                                                   {"One\n\nTwo\nThree", ""},
-		"<p>Buy:</p>\n<ul>\n<li>Milk</li>\n<li><p>Eggs, <b>six</b></p></li>\n</ul>\nBye":    {"Buy:\n\n• Milk\n• Eggs, six\nBye", "Buy:\n\n• {>}Milk\n• {>}Eggs, {b}six{b}\nBye"},
-		`<ol start="3"><li>A<ul><li>B</li></ul></li><li>C</li></ol>`:                        {"3. A\n  • B\n4. C", "3. {>}A\n  • {>}B\n4. {>}C"},
-		`<blockquote><p>Old</p><p>words</p></blockquote>New`:                                {"> Old\n\n> words\n\nNew", "{q}Old\n\nwords\n\n{q}New"},
-		"Run <code>ls -l</code>:<pre><code class=\"x\">if a:\n    b\n</code></pre>":         {"Run ls -l:\nif a:\n    b", "Run {c}ls -l{c}:\n{p}if a:\n    b"},
-		`<h2>Plan</h2><p>Go</p>`:                                                            {"Plan\n\nGo", "{b}Plan{b}\n\nGo"},
-		`<a href="https://matrix.to/#/@ben:x">Ben</a> see <a href="https://x.org">this</a>`: {"Ben see this", "{b}Ben{b} see {u}this"},
-		`It is <span data-mx-spoiler="film">the butler</span>`:                              {"It is [Spoiler: film]", ""},
-		`<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>`:         {"A | B\n1 | 2", "{b}A{b} | {b}B{b}\n1 | 2"},
-		`<img data-mx-emoticon src="mxc://x/y" alt=":cat:"> <script>x</script>1 &lt; 2`:     {":cat: 1 < 2", ""},
-		"a\x01b <b>c\x06</b>":      {"ab c", "ab {b}c"},
-		`<mx-reply>Old</mx-reply>`: {"**body**", ""},
-	} {
-		plain, rich := bodyOf(&event.MessageEventContent{MsgType: event.MsgText, Body: "**body**", Format: event.FormatHTML, FormattedBody: in})
-		if rich = show.Replace(rich); plain != want[0] || rich != want[1] {
-			t.Errorf("%s:\n%q\n%q", in, plain, rich)
-		}
-	}
-	if plain, rich := bodyOf(&event.MessageEventContent{MsgType: event.MsgText, Body: " 2*3*4 "}); plain != "2*3*4" || rich != "" {
-		t.Errorf("%q %q", plain, rich)
-	}
-	if got := richForWatch("\x01𝓖𝓸\x01 → Да", true); got != "\x01Go\x01 → Da" && got != "\x01Go\x01 ➡ Da" {
-		t.Errorf("%q", got)
 	}
 }
 
@@ -177,17 +82,17 @@ func TestPairing(t *testing.T) {
 	if _, known := p.poll(secret); known {
 		t.Error("the token is handed out twice")
 	}
-	claim := p.newClaim("@anna:example.org", 0)
-	if c, ok := p.claim(claim, false); !ok || c.user != "@anna:example.org" {
+	claim := p.newClaim("anna", 0)
+	if c, ok := p.claim(claim, false); !ok || c.user != "anna" {
 		t.Error("claim failed")
 	}
 	if _, ok := p.claim(claim, false); ok {
 		t.Error("a claim works twice")
 	}
-	if _, ok := p.claim(p.newClaim("@anna:example.org", 0), true); ok {
+	if _, ok := p.claim(p.newClaim("anna", 0), true); ok {
 		t.Error("the code for a phone opens a web session")
 	}
-	if _, ok := p.claim(p.newClaim("@anna:example.org", 7), false); ok {
+	if _, ok := p.claim(p.newClaim("anna", 7), false); ok {
 		t.Error("the code for a web session connects a phone")
 	}
 }
@@ -272,7 +177,79 @@ func TestDeclarativePush(t *testing.T) {
 	if got := string(p.payload(pushNote{Title: "Ben", Body: "Hi", Tag: "chat-1"})); got != want {
 		t.Fatal(got)
 	}
-	if got := string(p.payload(pushNote{Body: "Hi"})); !strings.Contains(got, `"title":"Matrix"`) {
+	if got := string(p.payload(pushNote{Body: "Hi"})); !strings.Contains(got, `"title":"Signal"`) {
 		t.Fatal("Safari drops a notification without a title:", got)
+	}
+}
+
+func TestAllowed(t *testing.T) {
+	const anna = UserID("11111111-1111-4111-8111-111111111111")
+	for _, c := range []struct {
+		accounts []string
+		number   string
+		user     UserID
+		want     bool
+	}{
+		{[]string{"+49 151 123"}, "+49151123", anna, true},
+		{[]string{"+49151123"}, "+491511234", anna, false},
+		{[]string{"+49151123"}, "", anna, false},
+		{[]string{string(anna)}, "", anna, true},
+		{[]string{strings.ToUpper(string(anna))}, "+1", anna, true},
+		{[]string{string(anna)}, "+1", "other", false},
+		{nil, "+1", anna, false},
+	} {
+		if got := (&Config{Accounts: c.accounts}).allowed(c.number, c.user); got != c.want {
+			t.Errorf("%v: %v", c, got)
+		}
+	}
+}
+
+func TestFormatting(t *testing.T) {
+	show := strings.NewReplacer("\x01", "{b}", "\x02", "{i}", "\x03", "{s}", "\x05", "{c}")
+	name := func(m mention) string { return m.UUID }
+	for _, c := range []struct {
+		text        string
+		styles      []textStyle
+		mentions    []mention
+		plain, rich string
+	}{
+		{" plain ", nil, nil, "plain", ""},
+		{"so good now", []textStyle{{"BOLD", 3, 4}}, nil, "so good now", "so {b}good{b} now"},
+		{"😊 good", []textStyle{{"ITALIC", 3, 4}}, nil, "😊 good", "😊 {i}good"}, // an emoji counts twice
+		{"abcd", []textStyle{{"BOLD", 0, 3}, {"STRIKETHROUGH", 1, 3}}, nil, "abcd", "{b}a{s}bc{b}d"},
+		{"run ls", []textStyle{{"MONOSPACE", 4, 2}}, nil, "run ls", "run {c}ls"},
+		{"it was him!", []textStyle{{"SPOILER", 7, 3}}, nil, "it was [Spoiler]!", ""},
+		{"hi \uFFFC!", nil, []mention{{UUID: "Ben", Start: 3, Length: 1}}, "hi @Ben!", "hi {b}@Ben{b}!"},
+		{"\uFFFC ate it", []textStyle{{"SPOILER", 0, 1}}, []mention{{UUID: "Ben", Start: 0, Length: 1}}, "[Spoiler] ate it", ""},
+		{"a\x01b", nil, nil, "ab", ""},
+		{"short", []textStyle{{"BOLD", -1, 2}, {"BOLD", 9, 9}, {"BOLD", 4, 1 << 62}, {"NEW", 0, 5}}, []mention{{UUID: "x", Start: 70, Length: 1}}, "short", "shor{b}t"},
+	} {
+		plain, rich := styled(c.text, c.styles, c.mentions, name)
+		if rich = show.Replace(rich); plain != c.plain || rich != c.rich {
+			t.Errorf("%q:\n%q\n%q", c.text, plain, rich)
+		}
+	}
+	if got := richForWatch("\x01𝓖𝓸\x01 Да", true); got != "\x01Go\x01 Da" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestDescribe(t *testing.T) {
+	for want, e := range map[string]*Entry{
+		"Hallo":           {Kind: kindText, Text: "Hallo"},
+		"Foto":            {Kind: kindPhoto},
+		"Foto (3): Schau": {Kind: kindPhoto, Label: "3", Text: "Schau"},
+		"Datei a.pdf":     {Kind: kindFile, Label: "a.pdf"},
+		"Umfrage: Wohin?": {Kind: kindPoll, Text: "Wohin?"},
+		"Sprachnachricht": {Kind: kindVoice},
+	} {
+		if got := describe(e, "de"); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	for _, kind := range []string{kindPhoto, kindVideo, kindVoice, kindAudio, kindFile, kindSticker, kindContact, kindPoll, kindOnce} {
+		if word("en", kind) == "" || word("de", kind) == "" {
+			t.Error("no word for", kind)
+		}
 	}
 }

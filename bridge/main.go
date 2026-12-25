@@ -1,20 +1,22 @@
-// Wristrix bridge: a Matrix client that lives on your server and feeds Pebble watches.
+// Signal Pebble bridge: a linked Signal device that lives on your server and feeds Pebble watches.
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/rs/zerolog"
-	"maunium.net/go/mautrix/id"
 )
 
 type Bridge struct {
@@ -27,13 +29,22 @@ type Bridge struct {
 	limit    *limiter
 	pairs    *pairings
 	pictures pictures
-	flows    *loginFlows
+	links    *links
+	app      struct {
+		sync.Mutex
+		from time.Time
+		made []byte
+	}
+	signal Signal
+	ctx    context.Context
 
+	members  sync.Mutex // held while somebody joins or leaves
+	warned   sync.Once
 	mu       sync.Mutex
-	accounts map[id.UserID]*Account
+	accounts map[UserID]*Account
 }
 
-func (b *Bridge) account(user id.UserID) *Account {
+func (b *Bridge) account(user UserID) *Account {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.accounts[user]
@@ -48,18 +59,31 @@ func (b *Bridge) addAccount(a *Account) {
 // dropAccount stops an account and deletes its chats and keys from the server.
 // With forget, linked watches, phones and push subscriptions go as well.
 func (b *Bridge) dropAccount(a *Account, forget bool) {
+	b.members.Lock()
+	defer b.members.Unlock()
+	b.drop(a, forget)
+}
+
+func (b *Bridge) drop(a *Account, forget bool) {
 	b.mu.Lock()
-	if b.accounts[a.User] == a {
+	current := b.accounts[a.User] == a
+	if current {
 		delete(b.accounts, a.User)
 	}
 	b.mu.Unlock()
-	a.close()
-	path := b.dbPath(a.User)
-	for _, suffix := range []string{"", "-wal", "-shm"} {
-		if err := os.Remove(path + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
-			b.log.Err(err).Msg("Cannot delete database")
-		}
+	if !current {
+		return // gone already, and perhaps linked anew: that is not to be deleted
 	}
+	files, err := a.chats.files()
+	if err != nil {
+		b.log.Err(err).Msg("Cannot tell which files to delete")
+	}
+	a.close()
+	for _, f := range files {
+		b.release(f)
+	}
+	b.deleteChats(a.User)
+	b.sweepAll()
 	_ = b.store.deactivateUser(a.User)
 	b.pictures.forget()
 	if forget {
@@ -67,20 +91,66 @@ func (b *Bridge) dropAccount(a *Account, forget bool) {
 			_, _ = b.store.db.Exec(`DELETE FROM `+table+` WHERE user_id = ?`, a.User)
 		}
 		_, _ = b.store.db.Exec(`DELETE FROM user WHERE id = ?`, a.User)
+		_, _ = b.store.db.Exec(`DELETE FROM kv WHERE key = ?`, "number/"+string(a.User))
+	}
+	if err := flushDeleted(b.store.db); err != nil {
+		b.log.Err(err).Msg("Cannot empty the log of the database")
+	}
+	b.hub.publish(a.User, Live{Type: liveCheck})
+}
+
+// sweepAll deletes every file if nobody is left. Otherwise files that belong to no message go a little later, as they
+// may be somebody else's that have only just come.
+func (b *Bridge) sweepAll() {
+	b.mu.Lock()
+	empty := len(b.accounts) == 0
+	b.mu.Unlock()
+	if empty {
+		b.sweep(0, maxFiles)
 	}
 }
 
-// startBridge opens the stored data and connects everybody who is signed in.
-func startBridge(ctx context.Context, cfg *Config, log zerolog.Logger) (*Bridge, error) {
-	if err := os.MkdirAll(filepath.Join(cfg.DataDir, "users"), 0o700); err != nil {
-		return nil, err
+func (b *Bridge) deleteChats(user UserID) {
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Remove(b.dbPath(user) + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+			b.log.Err(err).Msg("Cannot delete database")
+		}
+	}
+}
+
+// allowed says whether somebody may still use this bridge.
+func (b *Bridge) allowed(user UserID) bool {
+	return b.cfg.allowed(b.store.getKV("number/"+string(user)), user)
+}
+
+// received passes an event of signal-cli on to the account it is for.
+func (b *Bridge) received(account string, envelope json.RawMessage) {
+	b.mu.Lock()
+	a := b.accounts[UserID(account)]
+	for _, other := range b.accounts {
+		if a == nil && account != "" && other.number == account {
+			a = other
+		}
+	}
+	b.mu.Unlock()
+	if a != nil {
+		a.received(envelope)
+	}
+}
+
+// startBridge opens the stored data. connect makes the Signal client, which hands over events with its argument.
+func startBridge(ctx context.Context, cfg *Config, log zerolog.Logger, connect func(func(string, json.RawMessage)) Signal) (*Bridge, error) {
+	for _, dir := range []string{filepath.Join(cfg.DataDir, "users"), cfg.signalDir()} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
 	}
 	store, err := openStore(cfg.DataDir, cfg.MasterKey)
 	if err != nil {
 		return nil, err
 	}
 	b := &Bridge{cfg: cfg, log: log, store: store, hub: newHub(), limit: newLimiter(), pairs: newPairings(),
-		flows: newLoginFlows(), accounts: map[id.UserID]*Account{}}
+		links: newLinks(), ctx: ctx, accounts: map[UserID]*Account{}}
 	if b.push, err = newPush(b); err != nil {
 		return nil, err
 	}
@@ -89,8 +159,9 @@ func startBridge(ctx context.Context, cfg *Config, log zerolog.Logger) (*Bridge,
 		return nil, err
 	}
 	for _, user := range users {
-		if !cfg.allowed(user) {
-			log.Warn().Stringer("user", user).Msg("No longer allowed, not starting")
+		if !b.allowed(user) {
+			log.Warn().Str("user", string(user)).Msg("No longer allowed: not starting, and deleting the stored chats")
+			b.deleteChats(user) // or messages that should disappear would stay
 			continue
 		}
 		a, err := b.newAccount(user)
@@ -98,11 +169,52 @@ func startBridge(ctx context.Context, cfg *Config, log zerolog.Logger) (*Bridge,
 			return nil, fmt.Errorf("%s: %w", user, err)
 		}
 		b.addAccount(a)
-		go a.connect(ctx)
+	}
+	b.signal = connect(b.received) // only now, as events come in at once
+	for _, a := range b.accounts {
+		a.begin()
 	}
 	go store.cleanup(ctx)
+	go b.watchAccounts()
+	go b.keepTidy()
 	log.Info().Int("users", len(users)).Stringer("url", cfg.BaseURL).Msg("Bridge started")
 	return b, nil
+}
+
+// watchAccounts notices when somebody removes this device in Signal on their phone.
+func (b *Bridge) watchAccounts() {
+	for wait := 5 * time.Second; ; {
+		select {
+		case <-b.ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if b.checkAccounts() == nil {
+			wait = 10 * time.Minute
+		}
+	}
+}
+
+func (b *Bridge) checkAccounts() error {
+	b.mu.Lock()
+	before := slices.Collect(maps.Values(b.accounts))
+	b.mu.Unlock()
+	ctx, cancel := context.WithTimeout(b.ctx, 30*time.Second)
+	defer cancel()
+	var known []struct{ Number, ACI string }
+	if err := b.signal.call(ctx, "listAccounts", nil, &known); err != nil {
+		return err
+	}
+	for _, a := range before {
+		if !slices.ContainsFunc(known, func(k struct{ Number, ACI string }) bool {
+			return k.ACI == string(a.User) || k.Number != "" && k.Number == a.number
+		}) {
+			a.log.Warn().Msg("Signal ended this link")
+			b.push.signInAgain(a.User)
+			b.dropAccount(a, false)
+		}
+	}
+	return nil
 }
 
 func (b *Bridge) stop() {
@@ -127,12 +239,18 @@ func run() error {
 	zerolog.DefaultContextLogger = &log
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	b, err := startBridge(ctx, cfg, log)
+	b, err := startBridge(ctx, cfg, log, func(receive func(string, json.RawMessage)) Signal {
+		cli := newSignalCLI(cfg.SignalCLI, cfg.signalDir(), log, receive)
+		go cli.run(ctx)
+		return cli
+	})
 	if err != nil {
 		return err
 	}
 	defer b.stop()
-	srv := &http.Server{Addr: cfg.Listen, Handler: b.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	srv := &http.Server{Addr: cfg.Listen, Handler: b.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+		WriteTimeout: 5 * time.Minute, // live connections are not counted, inbox requests wait less than one
+		IdleTimeout:  2 * time.Minute}
 	go func() {
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -156,7 +274,7 @@ func main() {
 		return
 	}
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "wristrix:", err)
+		fmt.Fprintln(os.Stderr, "signal-pebble:", err)
 		os.Exit(1)
 	}
 }

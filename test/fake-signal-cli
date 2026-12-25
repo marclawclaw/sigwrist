@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Stands in for signal-cli, with invented people, to try Signal Pebble without a Signal account.
+// Linking works by itself two seconds after the code is shown. Say something with: curl 'localhost:8099/say?who=mira&text=Hi'
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path');
+const dir = process.argv[process.argv.indexOf('--config') + 1];
+const ME = { number: '+15550100', uuid: '00000000-0000-4000-8000-000000000001' };
+const PEOPLE = {
+	mira: { uuid: '00000000-0000-4000-8000-000000000002', number: '+15550102', name: 'Mira Okafor' },
+	tomas: { uuid: '00000000-0000-4000-8000-000000000003', number: '+15550103', name: 'Tomás Lind' },
+	june: { uuid: '00000000-0000-4000-8000-000000000004', number: null, name: 'June Park' },
+};
+const GROUP = { id: 'ZGVtbw==', name: 'Allotment club' };
+const linkedFile = path.join(dir, 'linked');
+const write = o => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
+let clock = 0;
+const time = ago => { clock = Math.max(clock + 1, Date.now() - ago * 60000); return ago ? Date.now() - ago * 60000 : clock; };
+
+function say(who, message, { ago = 0, group = false, ...more } = {}) {
+	const p = PEOPLE[who], timestamp = Math.round(time(ago));
+	const dataMessage = { timestamp, message, expiresInSeconds: 0, ...more };
+	if (group) dataMessage.groupInfo = { groupId: GROUP.id, groupName: GROUP.name, type: 'DELIVER' };
+	write({ method: 'receive', params: { account: ME.number, envelope: { sourceUuid: p.uuid, sourceNumber: p.number, sourceName: p.name, timestamp, dataMessage } } });
+	return timestamp;
+}
+function own(message, ago, to) {
+	const timestamp = Math.round(time(ago));
+	write({ method: 'receive', params: { account: ME.number, envelope: { sourceUuid: ME.uuid, timestamp, syncMessage: { sentMessage: { timestamp, message, destinationUuid: PEOPLE[to].uuid } } } } });
+}
+function story() {
+	say('tomas', 'Did you find the blue folder?', { ago: 190 });
+	own('Yes, it was under the seat', 185, 'tomas');
+	say('june', 'The beans are up!', { ago: 64, group: true });
+	say('tomas', 'Water at six? Bring the long hose.', { ago: 61, group: true, textStyles: [{ style: 'BOLD', start: 0, length: 12 }] });
+	say('mira', 'Morning! Are we still on for the ferry?', { ago: 25 });
+	own('Of course', 24, 'mira');
+	fs.mkdirSync(path.join(dir, 'attachments'), { recursive: true });
+	const picture = process.env.DEMO_PICTURE;
+	if (picture) {
+		fs.copyFileSync(picture, path.join(dir, 'attachments', 'demo.png'));
+		say('mira', 'View from the pier', { ago: 12, attachments: [{ contentType: 'image/png', id: 'demo.png', width: 480, height: 320 }] });
+	}
+	say('mira', 'It leaves at 10:40, so meet me at the ticket office?', { ago: 2 });
+}
+
+const answers = {
+	version: () => ({ version: '0.0.0-demo' }),
+	listAccounts: () => fs.existsSync(linkedFile) ? [{ number: ME.number, aci: ME.uuid }] : [],
+	startLink: () => ({ deviceLinkUri: 'sgnl://linkdevice?uuid=demo&pub_key=demo' }),
+	finishLink: async () => {
+		await new Promise(done => setTimeout(done, 2000));
+		fs.writeFileSync(linkedFile, '');
+		setTimeout(story, 1500);
+		return { number: ME.number, aci: ME.uuid };
+	},
+	listContacts: () => [{ ...ME, name: '' }, ...Object.values(PEOPLE)],
+	listGroups: () => [{ ...GROUP, isMember: true, isBlocked: false, messageExpirationTime: 0 }],
+	send: p => { process.stderr.write('demo: sent ' + JSON.stringify(p) + '\n'); return { timestamp: p.timestamp, results: [{ type: 'SUCCESS' }] }; },
+	sendReaction: p => { process.stderr.write('demo: reacted ' + p.emoji + '\n'); return { results: [{ type: 'SUCCESS' }] }; },
+	deleteLocalAccountData: () => { fs.rmSync(linkedFile, { force: true }); return {}; },
+};
+let rest = '';
+process.stdin.on('data', d => {
+	const lines = (rest + d).split('\n');
+	rest = lines.pop();
+	for (const line of lines.filter(Boolean)) {
+		const m = JSON.parse(line);
+		Promise.resolve((answers[m.method] || (() => ({})))(m.params || {})).then(result => write({ id: m.id, result }));
+	}
+});
+process.stdin.on('end', () => process.exit());
+http.createServer((req, res) => {
+	const q = new URL(req.url, 'http://x').searchParams;
+	if (PEOPLE[q.get('who')]) say(q.get('who'), q.get('text') || 'Hello', { group: q.has('group') });
+	res.end('ok\n');
+}).listen(process.env.DEMO_PORT || 8099, '127.0.0.1');

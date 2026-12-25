@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wristrix</title>
+<title>Signal Pebble</title>
 <style>
 :root { color-scheme: light dark; }
 body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; padding: 1rem; max-width: 34rem; }
 h1 { font-size: 1.2rem; }
 label { display: block; font-weight: 600; margin: 1rem 0 .3rem; }
 input, button, select { width: 100%; box-sizing: border-box; font: inherit; padding: .7rem; border-radius: 10px; border: 1px solid #8a9a96; }
-button { background: #0f6b5c; border-color: #0f6b5c; color: #fff; font-weight: 600; margin-top: .8rem; }
+button { background: #5a2d82; border-color: #5a2d82; color: #fff; font-weight: 600; margin-top: .8rem; }
 button.second { background: transparent; color: inherit; }
 details { margin-top: 1.6rem; }
 summary { font-weight: 600; }
@@ -18,13 +18,13 @@ summary { font-weight: 600; }
 </style>
 </head>
 <body>
-<h1>Wristrix</h1>
+<h1>Signal Pebble</h1>
 <p id="state"></p>
 <button id="go" hidden></button>
 <details id="bridge">
 <summary id="label"></summary>
 <form id="form">
-<p><span id="addressHint"></span> <a id="how" href="https://github.com/gymnae/wristrix#run-a-bridge"></a></p>
+<p><span id="addressHint"></span> <a id="how" href="https://github.com/marclawclaw/signal-pebble#run-the-bridge"></a></p>
 <input id="server" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://pebble.example.org" aria-labelledby="label" required>
 <button id="save" class="second"></button>
 </form>
@@ -45,23 +45,23 @@ summary { font-weight: 600; }
 </div>
 <script>
 var TEXT = {
-  en: { label: 'Address of your bridge', addressHint: 'The bridge is the small server that connects your watch to Matrix. Whoever runs it knows its address.',
+  en: { label: 'Address of your bridge', addressHint: 'The bridge is the small server that connects your watch to Signal. Whoever runs it knows its address.',
     save: 'Save', size: 'Text size on the watch', sizes: ['Small', 'Medium', 'Large'],
     left: 'Buttons of the watch', lefts: ['On the right', 'On the left'], leftHint: 'If you use the left-handed mode of the watch, choose “On the left”. The watch doesn’t tell apps about it.',
     vibe: 'Vibrate for new messages', vibes: ['On', 'Off'],
-    how: 'How to run one', colour: 'Colour', colours: ['Wristrix green', 'Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Light blue', 'Periwinkle', 'Purple', 'Magenta', 'Pink'],
+    how: 'How to run one', colour: 'Colour', colours: ['Pebble violet', 'Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Light blue', 'Periwinkle', 'Purple', 'Magenta', 'Pink'],
     dark: 'Background', darks: ['Like the watch', 'Light', 'Dark'], colourHint: 'These are the accent colours of the watch. To match its theme, choose what is set there under Settings → Themes: the watch doesn’t tell apps which one. Its own default is light blue.',
     waiting: 'One moment…', address: 'First enter the address of your bridge.',
-    signin: 'Sign in with your Matrix account. The watch is then connected by itself.', go: 'Sign in',
+    signin: 'Link your Signal account. The watch is then connected by itself.', go: "Link Signal",
     linked: 'This watch is connected.', more: 'Replies, reactions and account' },
-  de: { label: 'Adresse deiner Bridge', addressHint: 'Die Bridge ist der kleine Server, der deine Uhr mit Matrix verbindet. Wer sie betreibt, kennt die Adresse.',
+  de: { label: 'Adresse deiner Bridge', addressHint: 'Die Bridge ist der kleine Server, der deine Uhr mit Signal verbindet. Wer sie betreibt, kennt die Adresse.',
     save: 'Speichern', size: 'Schriftgröße auf der Uhr', sizes: ['Klein', 'Mittel', 'Groß'],
     left: 'Knöpfe der Uhr', lefts: ['Rechts', 'Links'], leftHint: 'Wenn deine Uhr auf „Linkshändig“ eingestellt ist, wähle „Links“. Die Uhr verrät es den Apps nicht.',
     vibe: 'Bei neuen Nachrichten vibrieren', vibes: ['An', 'Aus'],
-    how: 'So betreibst du eine', colour: 'Farbe', colours: ['Wristrix-Grün', 'Rot', 'Orange', 'Gelb', 'Grün', 'Cyan', 'Hellblau', 'Immergrün', 'Violett', 'Magenta', 'Rosa'],
+    how: 'So betreibst du eine', colour: 'Farbe', colours: ['Pebble-Violett', 'Rot', 'Orange', 'Gelb', 'Grün', 'Cyan', 'Hellblau', 'Immergrün', 'Violett', 'Magenta', 'Rosa'],
     dark: 'Hintergrund', darks: ['Wie die Uhr', 'Hell', 'Dunkel'], colourHint: 'Das sind die Akzentfarben der Uhr. Damit es zu ihrem Design passt, wähle, was dort unter Einstellungen → Designs steht: Welche, verrät die Uhr den Apps nicht. Ihr eigener Standard ist Hellblau.',
     waiting: 'Einen Moment …', address: 'Gib zuerst die Adresse deiner Bridge ein.',
-    signin: 'Melde dich mit deinem Matrix-Konto an. Die Uhr wird dann von selbst verbunden.', go: 'Anmelden',
+    signin: 'Verknüpfe dein Signal-Konto. Die Uhr wird dann von selbst verbunden.', go: "Signal verknüpfen",
     linked: 'Diese Uhr ist verbunden.', more: 'Antworten, Reaktionen und Konto' }
 };
 var server = '';

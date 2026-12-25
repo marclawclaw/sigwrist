@@ -4,22 +4,25 @@
 # 4. Point your reverse proxy at port 8080, see README.md
 services:
   bridge:
-    image: ${IMAGE:-ghcr.io/gymnae/wristrix:latest}
+    image: ${IMAGE:-ghcr.io/marclawclaw/signal-pebble:latest}
     restart: unless-stopped
     ports:
       - "${BIND:-127.0.0.1:8080}:8080"
     environment:
       BASE_URL: ${BASE_URL:?set it in deploy/.env}
-      ALLOWED_HOMESERVERS: ${ALLOWED_HOMESERVERS:?set it in deploy/.env}
-      ALLOWED_USERS: ${ALLOWED_USERS:-}
-      HOMESERVER_URLS: ${HOMESERVER_URLS:-}
+      ALLOWED_ACCOUNTS: ${ALLOWED_ACCOUNTS:?set it in deploy/.env}
+      SETUP_PASSWORD: ${SETUP_PASSWORD:?set it in deploy/.env}
+      KEEP_DAYS: ${KEEP_DAYS:-30}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MASTER_KEY_FILE: /run/secrets/master_key
     secrets: [master_key]
     volumes:
       - data:/app/data
+    mem_limit: ${MEMORY:-1536m}
+    pids_limit: 512
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:exec"] # signal-cli unpacks its library there
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 

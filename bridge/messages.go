@@ -1,19 +1,9 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
-	"time"
-
-	"maunium.net/go/mautrix"
-	"maunium.net/go/mautrix/event"
-	"maunium.net/go/mautrix/id"
-
-	"go.mau.fi/gomuks/pkg/hicli/database"
 )
 
 // Incoming is a message somebody should be told about.
@@ -58,11 +48,11 @@ type Message struct {
 
 var words = map[string]map[string]string{
 	"en": {"photo": "Photo", "video": "Video", "voice": "Voice message", "audio": "Audio", "file": "File", "sticker": "Sticker",
-		"location": "Location", "poll": "Poll", "encrypted": "Encrypted message", "message": "New message", "you": "You", "unnamed": "Unnamed chat",
-		"group": "Group", "new": "New chat"},
+		"contact": "Contact", "poll": "Poll", "once": "View-once message, see your phone", "message": "New message", "you": "You",
+		"unnamed": "Unnamed group", "group": "Group", "person": "Person", "self": "Note to Self"},
 	"de": {"photo": "Foto", "video": "Video", "voice": "Sprachnachricht", "audio": "Audio", "file": "Datei", "sticker": "Sticker",
-		"location": "Standort", "poll": "Umfrage", "encrypted": "Verschlüsselte Nachricht", "message": "Neue Nachricht", "you": "Du", "unnamed": "Chat ohne Namen",
-		"group": "Gruppe", "new": "Neuer Chat"},
+		"contact": "Kontakt", "poll": "Umfrage", "once": "Einmal-Nachricht, siehe Handy", "message": "Neue Nachricht", "you": "Du",
+		"unnamed": "Gruppe ohne Namen", "group": "Gruppe", "person": "Person", "self": "Notiz an mich"},
 }
 
 func word(lang, key string) string {
@@ -72,128 +62,55 @@ func word(lang, key string) string {
 	return words["en"][key]
 }
 
-// describe turns an event into text for a small screen. It returns "" for what is not a message.
-func describe(evt *database.Event, lang string) string {
-	text, _ := describeRich(evt, lang)
-	return text
+// describe turns a message into text for a small screen.
+func describe(e *Entry, lang string) string {
+	if e.Kind == kindText {
+		return e.Text
+	}
+	label := word(lang, e.Kind)
+	if e.Label != "" {
+		if e.Kind == kindPhoto {
+			label += " (" + e.Label + ")"
+		} else {
+			label += " " + e.Label
+		}
+	}
+	if e.Text != "" {
+		label += ": " + e.Text
+	}
+	return label
 }
 
-// describeRich also returns the text with its formatting, if it has any. For a picture that is its caption.
-func describeRich(evt *database.Event, lang string) (string, string) {
-	switch evt.GetType() {
-	case event.EventEncrypted:
-		return word(lang, "encrypted"), ""
-	case event.EventSticker:
-		return word(lang, "sticker"), ""
-	case event.EventUnstablePollStart:
-		return word(lang, "poll"), ""
-	case event.EventMessage:
-	default:
-		return "", ""
-	}
-	var c event.MessageEventContent
-	if json.Unmarshal(evt.GetContent(), &c) != nil {
-		return word(lang, "message"), ""
-	}
-	c.RemoveReplyFallback()
-	body, rich := bodyOf(&c)
-	caption := ""
-	if c.FileName != "" && c.FileName != c.Body {
-		caption = body
-	}
-	label := ""
-	switch c.MsgType {
-	case event.MsgImage:
-		label = word(lang, "photo")
-	case event.MsgVideo:
-		label = word(lang, "video")
-	case event.MsgAudio:
-		label = word(lang, "audio")
-		if c.MSC3245Voice != nil {
-			label = word(lang, "voice")
+func (a *Account) name(info *ChatInfo) string {
+	lang := a.b.store.settings(a.User).Lang
+	if who, ok := info.ID.person(); ok {
+		if who == string(a.User) {
+			return word(lang, "self")
 		}
-		ms := 0
-		if c.Info != nil {
-			ms = c.Info.Duration
-		}
-		if c.MSC1767Audio != nil && c.MSC1767Audio.Duration > 0 {
-			ms = c.MSC1767Audio.Duration
-		}
-		if ms > 0 {
-			label += fmt.Sprintf(" %d:%02d", ms/60000, ms/1000%60)
-		}
-	case event.MsgFile:
-		label = word(lang, "file") + " " + c.GetFileName()
-	case event.MsgLocation:
-		label = word(lang, "location")
-	case event.MsgEmote:
-		if rich != "" {
-			rich = "* " + rich
-		}
-		return "* " + body, rich
-	default:
-		return body, rich
+		return a.chats.personName(who)
 	}
-	if caption == "" {
-		return label, ""
+	if info.Name == "" {
+		return word(lang, "unnamed")
 	}
-	return label + ": " + caption, rich
+	return info.Name
 }
 
-func (a *Account) displayName(ctx context.Context, room id.RoomID, user id.UserID) string {
-	if evt, err := a.cli.DB.CurrentState.Get(ctx, room, event.StateMember, user.String()); err == nil && evt != nil {
-		var m event.MemberEventContent
-		if json.Unmarshal(evt.Content, &m) == nil && strings.TrimSpace(m.Displayname) != "" {
-			return strings.TrimSpace(m.Displayname)
-		}
-	}
-	return user.Localpart()
-}
+func isDM(chat ChatID) bool { _, ok := chat.person(); return ok }
 
-// nameOf finds the name of somebody from any group they are in.
-func (a *Account) nameOf(ctx context.Context, user id.UserID) (name string) {
-	_ = a.cli.DB.QueryRow(a.ctx(ctx), `SELECT json_extract(e.content, '$.displayname') FROM current_state c JOIN event e ON e.rowid = c.event_rowid
-		WHERE c.event_type = 'm.room.member' AND c.state_key = $1 AND json_extract(e.content, '$.displayname') <> '' LIMIT 1`, user).Scan(&name)
-	if name = strings.TrimSpace(name); name == "" {
-		name = user.Localpart()
-	}
-	return
-}
-
-func roomName(r *database.Room, lang string) string {
-	if r.Name != nil && strings.TrimSpace(*r.Name) != "" {
-		return strings.TrimSpace(*r.Name)
-	}
-	if r.DMUserID != nil && *r.DMUserID != "" {
-		return r.DMUserID.Localpart()
-	}
-	return word(lang, "unnamed")
-}
-
-func isDM(r *database.Room) bool { return r.DMUserID != nil && *r.DMUserID != "" }
-
-func (a *Account) incoming(ctx context.Context, rec Alert) (*Incoming, error) {
-	evt, err := a.cli.DB.Event.GetByRowID(ctx, database.EventRowID(rec.Event))
+func (a *Account) incoming(rec Alert) (*Incoming, error) {
+	e, err := a.chats.entry(rec.Event)
 	if err != nil {
 		return nil, err
-	} else if evt == nil {
-		return nil, errNotFound
 	}
-	room, err := a.cli.DB.Room.Get(ctx, evt.RoomID)
+	info, err := a.chats.info(e.Chat)
 	if err != nil {
 		return nil, err
-	} else if room == nil {
-		return nil, errNotFound
 	}
 	s := a.b.store.settings(a.User)
-	text := describe(evt, s.Lang)
-	if text == "" {
-		text = word(s.Lang, "message")
-	}
 	return &Incoming{
-		Seq: rec.Seq, Chat: rec.Chat, ChatName: roomName(room, s.Lang), DM: isDM(room),
-		Sender: a.displayName(ctx, evt.RoomID, evt.Sender), Text: shorten(text, 1000), Msg: rec.Event,
-		At: evt.Timestamp.UnixMilli(), Catchup: rec.Catchup, Popup: s.Popups, Quick: s.Quick, Reactions: s.Reactions,
+		Seq: rec.Seq, Chat: rec.Chat, ChatName: a.name(info), DM: isDM(e.Chat), Sender: a.chats.personName(e.Sender),
+		Text: shorten(describe(e, s.Lang), 1000), Msg: e.ID, At: e.At, Catchup: rec.Catchup,
+		Popup: s.Popups, Quick: s.Quick, Reactions: s.Reactions,
 	}, nil
 }
 
@@ -209,212 +126,95 @@ func shorten(s string, runes int) string {
 
 const maxFavourites = 10
 
-// chats lists the most recent chats, newest first. Favourites come before them, unless somebody prefers
-// to have them in between. Muted chats and those with low priority are left out.
-func (a *Account) chats(ctx context.Context, limit int) ([]Chat, error) {
-	ctx = a.ctx(ctx)
-	order, err := a.rooms(ctx)
+// chatList lists the most recent chats, newest first. Favourites come before them, unless somebody prefers
+// to have them in between. Muted, archived and blocked chats are left out.
+func (a *Account) chatList(limit int) ([]Chat, error) {
+	infos, err := a.chats.recent()
 	if err != nil {
 		return nil, err
 	}
 	s := a.b.store.settings(a.User)
 	favourites, recent := []Chat{}, []Chat{}
-	for _, o := range order {
-		first := o.Favourite && s.Favourites && len(favourites) < maxFavourites
-		if !first && len(recent) == limit || a.ignored(ctx, o.Room) {
+	for _, i := range infos {
+		first := i.Favourite && s.Favourites && len(favourites) < maxFavourites
+		if !first && len(recent) == limit || i.Muted || i.Hidden {
 			continue
 		}
-		r, err := a.cli.DB.Room.Get(ctx, o.Room)
+		c, err := a.chat(i, s.Lang)
 		if err != nil {
 			return nil, err
 		}
-		if r == nil || replaced(r) {
-			continue
-		}
-		handle, err := a.b.store.chatHandle(a.User, r.ID)
-		if err != nil {
-			return nil, err
-		}
-		c := Chat{ID: handle, Name: roomName(r, s.Lang), DM: isDM(r), Fav: first, Unread: r.UnreadMessages, At: o.At}
-		if r.MarkedUnread != nil && *r.MarkedUnread {
-			c.Unread = max(c.Unread, 1)
-		}
-		if o.Message != 0 {
-			if evt, err := a.cli.DB.Event.GetByRowID(ctx, o.Message); err == nil && evt != nil {
-				c.Preview = shorten(describe(evt, s.Lang), 100)
-				if evt.Sender == a.User {
-					c.Preview = word(s.Lang, "you") + ": " + c.Preview
-				} else if !c.DM {
-					c.Preview = a.displayName(ctx, r.ID, evt.Sender) + ": " + c.Preview
-				}
-			}
-		}
-		if first {
-			favourites = append(favourites, c)
+		if c.Fav = first; first {
+			favourites = append(favourites, *c)
 		} else {
-			recent = append(recent, c)
+			recent = append(recent, *c)
 		}
 	}
 	return append(favourites, recent...), nil
 }
 
+func (a *Account) chat(i *ChatInfo, lang string) (*Chat, error) {
+	handle, err := a.b.store.chatHandle(a.User, i.ID)
+	if err != nil {
+		return nil, err
+	}
+	c := &Chat{ID: handle, Name: a.name(i), DM: isDM(i.ID), Unread: i.Unread}
+	last, err := a.chats.last(i.ID, 1)
+	if err != nil || len(last) == 0 {
+		return c, err
+	}
+	c.At, c.Preview = last[0].Came, shorten(describe(last[0], lang), 100)
+	if last[0].Sender == string(a.User) {
+		c.Preview = word(lang, "you") + ": " + c.Preview
+	} else if !c.DM {
+		c.Preview = a.chats.personName(last[0].Sender) + ": " + c.Preview
+	}
+	return c, nil
+}
+
 // messages returns the newest messages of a chat, oldest first.
-func (a *Account) messages(ctx context.Context, room id.RoomID, limit int) ([]Message, error) {
-	ctx = a.ctx(ctx)
+func (a *Account) messages(chat ChatID, limit int) ([]Message, error) {
+	found, err := a.chats.last(chat, limit)
+	if err != nil {
+		return nil, err
+	}
 	lang := a.b.store.settings(a.User).Lang
-	names := map[id.UserID]string{}
-	for page := 100; ; page *= 2 {
-		resp, err := a.cli.Paginate(ctx, room, 0, page, false)
-		if err != nil {
-			return nil, err
-		}
-		out := a.readable(ctx, room, resp.Events, names, limit, lang)
-		// After signing in, and after a break, only the end of a chat is here. The server has the rest.
-		if len(out) == limit || page == 800 || len(resp.Events) < page && !a.fetchOlder(ctx, room) {
-			slices.Reverse(out)
-			return out, nil
-		}
+	out := make([]Message, 0, len(found))
+	for _, e := range slices.Backward(found) {
+		out = append(out, *a.readable(e, lang))
 	}
+	return out, nil
 }
 
-// fetchOlder gets older events of a chat from the server. It returns false if there are none or it fails.
-func (a *Account) fetchOlder(ctx context.Context, room id.RoomID) bool {
-	defer a.b.locks.lock(string(a.User) + "/older/" + string(room))()
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-	resp, err := a.cli.PaginateServer(ctx, room, 100, false)
-	if err != nil {
-		a.log.Warn().Err(err).Stringer("room", room).Msg("Cannot get older messages")
-		return false
-	}
-	return len(resp.Events) > 0 || resp.HasMore
+func (a *Account) readable(e *Entry, lang string) *Message {
+	return &Message{ID: e.ID, Own: e.Sender == string(a.User), Unread: !e.Read, Sender: a.chats.personName(e.Sender),
+		Text: shorten(describe(e, lang), 1000), Rich: shorten(e.Rich, 1000), At: e.At, Reactions: a.chats.reactions(e.ID),
+		Picture: pictureOf(e), Reply: e.QuoteAt != 0}
 }
 
-// readable picks what can be shown from events, the newest first.
-func (a *Account) readable(ctx context.Context, room id.RoomID, evts []*database.Event, names map[id.UserID]string, limit int, lang string) []Message {
-	_ = a.cli.DB.Event.FillReactionCounts(ctx, room, evts)
-	out := []Message{}
-	for _, evt := range evts {
-		if len(out) == limit {
-			break
-		}
-		if evt.RedactedBy != "" || evt.RelationType == event.RelReplace {
-			continue
-		}
-		if evt.LastEditRowID > 0 && evt.LastEditRef == nil {
-			evt.LastEditRef, _ = a.cli.DB.Event.GetByRowID(ctx, evt.LastEditRowID)
-		}
-		text, rich := describeRich(evt, lang)
-		if text == "" {
-			continue
-		}
-		if _, ok := names[evt.Sender]; !ok {
-			names[evt.Sender] = a.displayName(ctx, room, evt.Sender)
-		}
-		picture, _, _ := pictureOf(evt)
-		if picture != nil {
-			picture.Caption = shorten(picture.Caption, 1000)
-		}
-		var re []string
-		for key := range evt.Reactions {
-			re = append(re, key)
-		}
-		out = append(out, Message{ID: int64(evt.RowID), Own: evt.Sender == a.User, Sender: names[evt.Sender],
-			Text: shorten(text, 1000), Rich: shorten(rich, 1000), At: evt.Timestamp.UnixMilli(), Reactions: strings.Join(re, ""), Picture: picture, Reply: repliesTo(evt) != ""})
-	}
-	return out
-}
-
-// repliesTo finds the message that another one replies to. Every message in a thread names one for apps that don't know
-// threads, that is no reply. An edited message still says it only in its first version.
-func repliesTo(evt *database.Event) id.EventID {
-	content := evt.Content
-	if evt.Decrypted != nil {
-		content = evt.Decrypted
-	}
-	var c struct {
-		RelatesTo *event.RelatesTo `json:"m.relates_to"`
-	}
-	if json.Unmarshal(content, &c) != nil {
-		return ""
-	}
-	return c.RelatesTo.GetNonFallbackReplyTo()
-}
-
-// original returns the message that another one replies to, however old it is.
-func (a *Account) original(ctx context.Context, room id.RoomID, msg int64) (*Message, error) {
-	ctx, cancel := context.WithTimeout(a.ctx(ctx), 20*time.Second)
-	defer cancel()
-	evt, err := a.cli.DB.Event.GetByRowID(ctx, database.EventRowID(msg))
+// original returns the message that another one replies to. If it is not here, the quote says what it was.
+func (a *Account) original(chat ChatID, msg int64) (*Message, error) {
+	e, err := a.chats.entry(msg)
 	if err != nil {
 		return nil, err
-	} else if evt == nil || evt.RoomID != room {
+	} else if e.Chat != chat || e.QuoteAt == 0 {
 		return nil, errNotFound
 	}
-	to := repliesTo(evt)
-	if to == "" {
-		return nil, errNotFound
-	}
-	first, err := a.cli.GetEvent(ctx, room, to)
-	if errors.Is(err, mautrix.MNotFound) || errors.Is(err, mautrix.MForbidden) {
-		return nil, errNotFound
-	} else if err != nil {
+	lang := a.b.store.settings(a.User).Lang
+	first, err := a.chats.named(chat, e.QuoteAuthor, e.QuoteAt)
+	if err == nil {
+		return a.readable(first, lang), nil
+	} else if !errors.Is(err, errNotFound) || e.QuoteText == "" {
 		return nil, err
-	} else if first == nil || first.RoomID != room {
-		return nil, errNotFound
 	}
-	out := a.readable(ctx, room, []*database.Event{first}, map[id.UserID]string{}, 1, a.b.store.settings(a.User).Lang)
-	if len(out) == 0 {
-		return nil, errNotFound // deleted
-	}
-	return &out[0], nil
-}
-
-// markRead marks a chat as read, up to the last message the watch had. With 0 that is everything.
-func (a *Account) markRead(ctx context.Context, room id.RoomID, msg int64) error {
-	ctx = a.ctx(ctx)
-	evts, err := a.cli.DB.Timeline.Get(ctx, room, 50, 0)
-	if err != nil || len(evts) == 0 {
-		return err
-	}
-	upTo := evts[0].ID
-	for i, e := range evts {
-		if msg == 0 || int64(e.RowID) == msg {
-			break
-		}
-		if i+1 < len(evts) && e.Sender != a.User && describe(e, "en") != "" {
-			upTo = evts[i+1].ID // this one came later, and nobody has seen it yet
-		}
-	}
-	return a.cli.MarkRead(ctx, room, upTo, event.ReceiptTypeRead, "")
-}
-
-// hasRead says whether somebody has read a chat up to this message, here or in another app.
-func (a *Account) hasRead(ctx context.Context, room id.RoomID, msg int64) (read bool, err error) {
-	err = a.cli.DB.QueryRow(ctx, `SELECT EXISTS (
-		SELECT 1 FROM receipt r JOIN event e ON e.event_id = r.event_id JOIN timeline t ON t.event_rowid = e.rowid
-		WHERE r.room_id = $1 AND r.user_id = $2 AND t.room_id = $1
-			AND t.rowid >= (SELECT rowid FROM timeline WHERE room_id = $1 AND event_rowid = $3))`, room, a.User, msg).Scan(&read)
-	return
+	return &Message{Own: e.QuoteAuthor == string(a.User), Sender: a.chats.personName(e.QuoteAuthor), Text: e.QuoteText, At: e.QuoteAt}, nil
 }
 
 // unread counts chats with unread messages, without the ignored ones.
-func (a *Account) unread(ctx context.Context) (n int) {
-	ctx = a.ctx(ctx)
-	rows, err := a.cli.DB.Query(ctx, `SELECT room_id FROM room WHERE unread_notifications > 0`)
-	if err != nil {
-		return 0
-	}
-	var rooms []id.RoomID
-	for rows.Next() {
-		var room id.RoomID
-		if rows.Scan(&room) == nil {
-			rooms = append(rooms, room)
-		}
-	}
-	_ = rows.Close()
-	for _, room := range rooms {
-		if !a.ignored(ctx, room) {
+func (a *Account) unread() (n int) {
+	infos, _ := a.chats.recent()
+	for _, i := range infos {
+		if i.Unread > 0 && !i.Muted && !i.Hidden {
 			n++
 		}
 	}

@@ -39,11 +39,11 @@ const Colours *colours(void) {
 }
 
 #if defined(PBL_COLOR)
-// The accent colours of the system (Settings > Themes), after our own green. With each a lighter one that
+// The accent colours of the system (Settings > Themes), after our own violet. With each a lighter one that
 // goes with dark, and a darker one that can be read on white.
 // The system keeps the wearer's choice from apps: they get black. So that is a setting.
 static const uint8_t s_accents[][3] = {
-  {GColorJaegerGreenARGB8, GColorMintGreenARGB8, GColorDarkGreenARGB8},
+  {GColorVividVioletARGB8, GColorRichBrilliantLavenderARGB8, GColorImperialPurpleARGB8},
   {GColorSunsetOrangeARGB8, GColorMelonARGB8, GColorDarkCandyAppleRedARGB8},
   {GColorChromeYellowARGB8, GColorPastelYellowARGB8, GColorWindsorTanARGB8},
   {GColorYellowARGB8, GColorPastelYellowARGB8, GColorArmyGreenARGB8},

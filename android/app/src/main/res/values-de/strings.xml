@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wristrix</string>
+    <string name="app_name">Signal Pebble</string>
     <string name="not_linked">Öffne die Webseite deiner Bridge auf diesem Handy und tippe auf „Dieses Handy verbinden“.</string>
     <string name="linked">Verbunden als %1$s\nüber %2$s</string>
     <string name="online">Neue Nachrichten öffnen sich auf der Uhr.</string>

@@ -2,122 +2,83 @@
 
 const TEXT = {
 	en: {
-		signin: 'Sign in', matrix_id: 'Your Matrix address', continue: 'Continue', password: 'Password',
-		signin_server: 'Sign in on your server’s page', signin_hint: 'Use the same account as in your other Matrix apps.',
-		verify: 'Read encrypted chats', check_text: 'Your encrypted chats need one confirmation from a Matrix app where you are already signed in, such as the one on your phone.',
-		older: 'Some messages from before you connected may not be readable here. Your recovery key fixes that.',
-		check_start: 'Confirm in my Matrix app', use_key: 'Use my recovery key', check_compare: 'Can’t scan? Compare emoji',
-		say_waiting: 'Open your Matrix app and accept the request from “Wristrix (Pebble)”. Keep this page open.',
-		say_qr: 'Scan this code with your Matrix app.', say_scanned: 'Does your Matrix app say that it worked?',
-		say_emoji: 'Does your Matrix app show the same emoji in the same order?', say_numbers: 'Does your Matrix app show the same numbers?',
-		say_busy: 'One moment. If your Matrix app is still asking, confirm it there too.',
-		yes_scanned: 'Yes, it worked', yes_emoji: 'Yes, they match', no_scanned: 'No', no_emoji: 'No, they’re different', cancel: 'Cancel', checked: 'Confirmed. Your chats are on their way.',
-		recovery_key: 'Recovery key', verify_hint: 'You got it when you first set up encryption. Some apps call it security key, and a passphrase works too. Lost it? You can make a new one in your Matrix app’s encryption or security settings. The key itself is not saved here.',
-		watch: 'Your watch', get_watch: 'Open Wristrix on your watch. It shows a 6-digit code.', get_watch_button: 'Install the watch app',
-		get_watch_store: 'Or get it in the Pebble appstore.', store_address: 'Then enter this address in the settings of Wristrix:',
-		in_app: 'Connecting your watch…', in_browser: 'Set this up in the browser',
-		code: 'Code on the watch', connect_watch: 'Connect watch',
-		phone: 'Your phone', android_text: 'The Android app opens new messages on your watch by itself, ready to reply.',
-		android_get: 'Download the Android app', android_connect: 'Connect this phone',
-		iphone_text: 'There is nothing to install on an iPhone. New messages reach your watch as notifications of your Matrix app. To answer, open Wristrix on the watch: the new message is in front.',
-		push_more: 'No other Matrix app on this device?', push_install: 'Then Wristrix can notify you: tap Share, “Add to Home Screen”, open the page from there and switch on notifications.',
-		push_text: 'Then Wristrix can notify you here. With another Matrix app you would get every message twice.', push_is_on: 'Wristrix notifies you on this device. If your Matrix app does too, every message comes twice: then switch it off here.',
-		push_on: 'Switch on notifications', push_off: 'Switch off notifications', push_denied: 'Notifications are blocked. Allow them in your phone’s settings.',
-		test: 'Try it', test_text: 'Sends a pretend message to your watch and phone.', test_button: 'Send a test message', test_sent: 'Sent. Look at your watch.',
-		settings: 'Settings', favourites: 'Show favourite chats above recent ones', popups: 'Open new messages on the watch by themselves (Android)',
-		groups: 'Groups notify', groups_all: 'About every message', groups_pause: 'Once, then pause for 5 minutes', groups_mentions: 'Only about mentions',
-		groups_hint: 'The pause ends as soon as you read the group. Mentions always notify, and so do the keywords you set in your Matrix app.',
-		favourite_alerts: 'Favourite groups notify about every message', quick: 'Quick replies, one per line',
-		reactions: 'Reactions, separated by spaces', language: 'Language', save: 'Save', saved: 'Saved.',
-		account: 'Account', logout: 'Sign out of this page', disconnect: 'Disconnect and delete everything', disconnect_yes: 'Yes, delete everything',
-		disconnect_sure: 'Disconnect your watch and phone and delete all your chats from this bridge? Your Matrix account is not affected.',
-		trust: 'Whoever runs this server could read the chats it passes on.',
-		connected: 'Connected to your homeserver.', not_connected: 'Not connected to your homeserver at the moment.',
-		remove: 'Remove', seen: 'Last active', linked: 'Watch connected.',
+		password: 'Setup password of this bridge', password_text: 'Whoever runs the bridge has it: SETUP_PASSWORD in its settings.',
+		link_title: 'Link your Signal account', link_text: 'The bridge becomes a linked device of your account, like Signal on a computer.', link_start: 'Show the code',
+		link_step1: 'On your phone, open Signal and go to Settings → Linked devices.', link_step2: 'Tap “Link new device” and scan this code.', link_step3: 'If Signal offers to transfer your messages, choose not to.',
+		link_wait: 'Waiting for your phone. The code works for three minutes.', link_screen: 'You need a second screen, as your phone has to scan the code.',
+		again_title: 'Already linked?', again_text: 'Get a code in your own “Note to Self” chat in Signal.', number: 'Your phone number, with country code', send_code: 'Send me a code',
+		code_sent: 'If this number is linked here, a code is now in your Note to Self.', signin_code: 'Code from Note to Self', sign_in: 'Sign in',
+		watch: 'Watch', watch_text: 'Open Signal Pebble on the watch and enter the six digits it shows.', watch_get: 'Install the watch app', watch_code: 'Digits on the watch', watch_connect: 'Connect',
+		watch_connected: 'Your watch is connected.', in_app: 'Connecting your watch…', test: 'Send a test message', test_sent: 'On its way to your watch.',
+		phone: 'Phone', android_text: 'With the Android app, new messages open on your watch by themselves.', android_get: 'Download the Android app', android_connect: 'Connect this phone', in_browser: 'Continue in the browser',
+		elsewhere: 'Without Android, Signal’s own notifications reach your watch as before. Open Signal Pebble there to answer: the new message is in front.',
+		push: 'Notifications from this page', push_text: 'Only for a device without Signal, or you get every message twice.', push_install: 'Add this page to your Home Screen and open it from there. Then you can turn on notifications.',
+		push_on: 'Turn on', push_off: 'Turn off', push_denied: 'Your browser blocks notifications for this page.',
+		chats: 'Chats', chats_text: 'Signal doesn’t tell linked devices which chats you muted, so choose it here. Muted chats don’t notify and are not in the list on the watch.', chats_none: 'Chats appear here with their first new message. Signal gives no older ones to this bridge.',
+		normal: 'Normal', favourite: 'Favourite', muted: 'Muted',
+		settings: 'Settings', popups: 'Open new messages on the watch (Android)', favourites: 'Favourites at the top of the list',
+		groups: 'Groups notify', groups_pause: 'Once, then after five quiet minutes', groups_all: 'For every message', groups_mentions: 'Only for mentions and replies to me',
+		favourite_alerts: 'Favourite groups notify for every message', quick: 'Quick replies, one on each line', reactions: 'Reactions, with spaces between', language: 'Language', save: 'Save', saved: 'Saved.',
+		account: 'Account', connected: 'The bridge is running.', not_connected: 'The bridge’s Signal part is not running. It starts again by itself.',
+		trust: 'This server has to decrypt your messages to show them on a watch. Whoever runs it can read them.',
+		logout: 'Sign out here', logout_others: 'Sign out all other browsers', logged_out: 'Other browsers are signed out.', disconnect: 'Unlink and delete everything', disconnect_yes: 'Delete everything', cancel: 'Cancel',
+		disconnect_sure: 'This deletes your messages and keys from this bridge and disconnects your watch. Then also remove “Signal Pebble” in Signal under Linked devices.',
+		remove: 'Remove', seen: 'Last active', unofficial: 'Unofficial. Not connected with Signal Messenger or the Signal Foundation.', source: 'Source code (AGPL-3.0)',
 		e: {
-			user_invalid: 'That is not a Matrix address. It looks like @anna:example.org.', user_not_allowed: 'This account can’t be used here. Ask whoever runs this server.',
-			server_unreachable: 'Your homeserver doesn’t answer. Try again later.', no_login_method: 'This homeserver offers no way to sign in here.',
-			wrong_password: 'Wrong address or password.', wrong_account: 'You signed in with a different account. Please try again.',
-			slow_down: 'Too many attempts. Wait a few minutes.', login_failed: 'Signing in didn’t work. Please try again.', login_refused: 'Your homeserver refused the sign-in.', oauth_register_failed: 'Your homeserver doesn’t accept this bridge.',
-			login_expired: 'That took too long. Please try again.', login_cancelled: 'Sign-in cancelled.', wrong_recovery_key: 'That recovery key is not right. Check for typing mistakes.',
-			no_recovery: 'Your account has no recovery key yet. Create one in your Matrix app’s encryption or security settings (often called “backup”), then come back.', verify_failed: 'That didn’t work. Please try again.',
-			check_no_app: 'None of your Matrix apps can confirm this yet. Verify one of them first, or use your recovery key.', check_cancelled: 'Cancelled in your Matrix app.',
-			check_timeout: 'Nobody answered in time. Please try again.', check_mismatch: 'They didn’t match, so nothing was confirmed. Please try again.',
-			check_no_keys: 'Confirmed, but your Matrix app didn’t pass on the keys. Keep it open and try again, or use your recovery key.',
-			code_unknown: 'No watch is showing this code. Check the number, or open the watch app again.', push_unknown: 'This browser’s notifications are not supported.',
-			no_chats: 'No chats found yet. Wait a moment after signing in.', not_ready: 'Still connecting. Try again in a moment.', settings_empty: 'Keep at least one reply and one reaction.',
-			offline: 'No connection. Try again.', other: 'Something went wrong. Please try again.',
+			slow_down: 'Too many tries. Wait a few minutes.', signal_unreachable: 'Signal can’t be reached at the moment. Try again soon.', link_expired: 'The code has expired. Show a new one.',
+			link_failed: 'Linking didn’t work. Try again.', already_linked: 'This account is linked already. Sign in with a code instead.', user_not_allowed: 'This account may not use this bridge. Ask whoever runs it, and remove “Signal Pebble” from your linked devices.',
+			wrong_password: 'The setup password is not right.', wrong_code: 'That code is not right, or it is too old.', code_unknown: 'No watch shows these digits. Open the app on the watch again.', push_unknown: 'This browser’s notifications don’t work here.',
+			settings_empty: 'Keep at least one quick reply and one reaction.', disconnect_failed: 'The bridge couldn’t delete its keys, so nothing was changed. Try again soon.', offline: 'No connection to the bridge.', other: 'That didn’t work. Try again.',
 		},
 	},
 	de: {
-		signin: 'Anmelden', matrix_id: 'Deine Matrix-Adresse', continue: 'Weiter', password: 'Passwort',
-		signin_server: 'Auf der Seite deines Servers anmelden', signin_hint: 'Dasselbe Konto wie in deinen anderen Matrix-Apps.',
-		verify: 'Verschlüsselte Chats lesen', check_text: 'Für deine verschlüsselten Chats braucht es eine Bestätigung in einer Matrix-App, in der du schon angemeldet bist, zum Beispiel auf deinem Handy.',
-		older: 'Manche Nachrichten von vor der Verbindung sind hier vielleicht nicht lesbar. Dein Wiederherstellungsschlüssel ändert das.',
-		check_start: 'In meiner Matrix-App bestätigen', use_key: 'Wiederherstellungsschlüssel verwenden', check_compare: 'Scannen geht nicht? Emojis vergleichen',
-		say_waiting: 'Öffne deine Matrix-App und nimm die Anfrage von „Wristrix (Pebble)“ an. Lass diese Seite offen.',
-		say_qr: 'Scanne diesen Code mit deiner Matrix-App.', say_scanned: 'Meldet deine Matrix-App, dass es geklappt hat?',
-		say_emoji: 'Zeigt deine Matrix-App dieselben Emojis in derselben Reihenfolge?', say_numbers: 'Zeigt deine Matrix-App dieselben Zahlen?',
-		say_busy: 'Einen Moment. Falls deine Matrix-App noch fragt, bestätige es auch dort.',
-		yes_scanned: 'Ja, hat geklappt', yes_emoji: 'Ja, sie sind gleich', no_scanned: 'Nein', no_emoji: 'Nein, sie sind anders', cancel: 'Abbrechen', checked: 'Bestätigt. Deine Chats werden geladen.',
-		recovery_key: 'Wiederherstellungsschlüssel', verify_hint: 'Du hast ihn beim Einrichten der Verschlüsselung bekommen. Manche Apps nennen ihn Sicherheitsschlüssel, eine Passphrase geht auch. Verloren? In den Verschlüsselungs- oder Sicherheitseinstellungen deiner Matrix-App kannst du einen neuen erstellen. Der Schlüssel selbst wird hier nicht gespeichert.',
-		watch: 'Deine Uhr', get_watch: 'Öffne Wristrix auf der Uhr. Sie zeigt einen 6-stelligen Code.', get_watch_button: 'Uhren-App installieren',
-		get_watch_store: 'Oder hol sie dir im Pebble-Appstore.', store_address: 'Gib dann in den Einstellungen von Wristrix diese Adresse ein:',
-		in_app: 'Deine Uhr wird verbunden …', in_browser: 'Im Browser einrichten',
-		code: 'Code auf der Uhr', connect_watch: 'Uhr verbinden',
-		phone: 'Dein Handy', android_text: 'Die Android-App öffnet neue Nachrichten von selbst auf der Uhr, bereit zum Antworten.',
-		android_get: 'Android-App herunterladen', android_connect: 'Dieses Handy verbinden',
-		iphone_text: 'Auf dem iPhone musst du nichts installieren. Neue Nachrichten kommen als Mitteilungen deiner Matrix-App auf die Uhr. Zum Antworten öffnest du dort Wristrix: Die neue Nachricht ist gleich zu sehen.',
-		push_more: 'Keine andere Matrix-App auf diesem Gerät?', push_install: 'Dann kann Wristrix dich benachrichtigen: Tippe auf Teilen, „Zum Home-Bildschirm“, öffne die Seite von dort und schalte Mitteilungen ein.',
-		push_text: 'Dann kann Wristrix dich hier benachrichtigen. Mit einer anderen Matrix-App käme jede Nachricht doppelt.', push_is_on: 'Wristrix benachrichtigt dich auf diesem Gerät. Tut das deine Matrix-App auch, kommt jede Nachricht doppelt: Dann schalte es hier aus.',
-		push_on: 'Mitteilungen einschalten', push_off: 'Mitteilungen ausschalten', push_denied: 'Mitteilungen sind blockiert. Erlaube sie in den Einstellungen des Handys.',
-		test: 'Ausprobieren', test_text: 'Schickt eine Testnachricht an Uhr und Handy.', test_button: 'Testnachricht senden', test_sent: 'Gesendet. Schau auf die Uhr.',
-		settings: 'Einstellungen', favourites: 'Favoriten über den letzten Chats zeigen', popups: 'Neue Nachrichten auf der Uhr von selbst öffnen (Android)',
-		groups: 'Gruppen melden sich', groups_all: 'Bei jeder Nachricht', groups_pause: 'Einmal, dann 5 Minuten Pause', groups_mentions: 'Nur bei Erwähnungen',
-		groups_hint: 'Die Pause endet, sobald du die Gruppe liest. Erwähnungen melden sich immer, ebenso die Schlüsselwörter aus deiner Matrix-App.',
-		favourite_alerts: 'Favorisierte Gruppen melden sich bei jeder Nachricht', quick: 'Schnellantworten, eine pro Zeile',
-		reactions: 'Reaktionen, mit Leerzeichen getrennt', language: 'Sprache', save: 'Speichern', saved: 'Gespeichert.',
-		account: 'Konto', logout: 'Von dieser Seite abmelden', disconnect: 'Trennen und alles löschen', disconnect_yes: 'Ja, alles löschen',
-		disconnect_sure: 'Uhr und Handy trennen und alle deine Chats von dieser Bridge löschen? Dein Matrix-Konto bleibt unberührt.',
-		trust: 'Wer diesen Server betreibt, könnte die übermittelten Chats lesen.',
-		connected: 'Mit deinem Homeserver verbunden.', not_connected: 'Gerade nicht mit deinem Homeserver verbunden.',
-		remove: 'Entfernen', seen: 'Zuletzt aktiv', linked: 'Uhr verbunden.',
+		password: 'Einrichtungspasswort dieser Bridge', password_text: 'Wer die Bridge betreibt, hat es: SETUP_PASSWORD in ihren Einstellungen.',
+		link_title: 'Signal-Konto verknüpfen', link_text: 'Die Bridge wird ein gekoppeltes Gerät deines Kontos, wie Signal auf einem Computer.', link_start: 'Code zeigen',
+		link_step1: 'Öffne Signal auf dem Handy und geh zu Einstellungen → Gekoppelte Geräte.', link_step2: 'Tippe auf „Neues Gerät koppeln“ und scanne diesen Code.', link_step3: 'Falls Signal anbietet, Nachrichten zu übertragen, lehne ab.',
+		link_wait: 'Warte auf dein Handy. Der Code gilt drei Minuten.', link_screen: 'Du brauchst einen zweiten Bildschirm, weil dein Handy den Code scannen muss.',
+		again_title: 'Schon verknüpft?', again_text: 'Lass dir in Signal einen Code in deine „Notiz an mich“ schicken.', number: 'Deine Telefonnummer mit Ländervorwahl', send_code: 'Code schicken',
+		code_sent: 'Falls diese Nummer hier verknüpft ist, steht jetzt ein Code in deiner Notiz an mich.', signin_code: 'Code aus der Notiz an mich', sign_in: 'Anmelden',
+		watch: 'Uhr', watch_text: 'Öffne Signal Pebble auf der Uhr und gib die sechs Ziffern ein, die sie zeigt.', watch_get: 'Uhren-App installieren', watch_code: 'Ziffern auf der Uhr', watch_connect: 'Verbinden',
+		watch_connected: 'Deine Uhr ist verbunden.', in_app: 'Deine Uhr wird verbunden …', test: 'Testnachricht schicken', test_sent: 'Unterwegs zu deiner Uhr.',
+		phone: 'Handy', android_text: 'Mit der Android-App öffnen sich neue Nachrichten von selbst auf der Uhr.', android_get: 'Android-App herunterladen', android_connect: 'Dieses Handy verbinden', in_browser: 'Im Browser weitermachen',
+		elsewhere: 'Ohne Android kommen die Mitteilungen von Signal wie bisher auf die Uhr. Zum Antworten öffnest du dort Signal Pebble: Die neue Nachricht ist gleich zu sehen.',
+		push: 'Mitteilungen von dieser Seite', push_text: 'Nur für ein Gerät ohne Signal, sonst kommt jede Nachricht doppelt.', push_install: 'Leg diese Seite auf den Home-Bildschirm und öffne sie von dort. Dann kannst du Mitteilungen einschalten.',
+		push_on: 'Einschalten', push_off: 'Ausschalten', push_denied: 'Dein Browser blockiert Mitteilungen dieser Seite.',
+		chats: 'Chats', chats_text: 'Signal verrät gekoppelten Geräten nicht, welche Chats du stummgeschaltet hast. Wähle es deshalb hier. Stumme Chats melden sich nicht und fehlen in der Liste auf der Uhr.', chats_none: 'Chats erscheinen hier mit ihrer ersten neuen Nachricht. Ältere bekommt die Bridge von Signal nicht.',
+		normal: 'Normal', favourite: 'Favorit', muted: 'Stumm',
+		settings: 'Einstellungen', popups: 'Neue Nachrichten auf der Uhr öffnen (Android)', favourites: 'Favoriten oben in der Liste',
+		groups: 'Gruppen melden sich', groups_pause: 'Einmal, dann nach fünf ruhigen Minuten', groups_all: 'Bei jeder Nachricht', groups_mentions: 'Nur bei Erwähnungen und Antworten an mich',
+		favourite_alerts: 'Favorisierte Gruppen melden sich bei jeder Nachricht', quick: 'Schnellantworten, eine pro Zeile', reactions: 'Reaktionen, mit Leerzeichen dazwischen', language: 'Sprache', save: 'Speichern', saved: 'Gespeichert.',
+		account: 'Konto', connected: 'Die Bridge läuft.', not_connected: 'Der Signal-Teil der Bridge läuft nicht. Er startet von selbst neu.',
+		trust: 'Dieser Server muss deine Nachrichten entschlüsseln, um sie auf der Uhr zu zeigen. Wer ihn betreibt, kann sie lesen.',
+		logout: 'Hier abmelden', logout_others: 'Alle anderen Browser abmelden', logged_out: 'Andere Browser sind abgemeldet.', disconnect: 'Trennen und alles löschen', disconnect_yes: 'Alles löschen', cancel: 'Abbrechen',
+		disconnect_sure: 'Das löscht deine Nachrichten und Schlüssel von dieser Bridge und trennt die Uhr. Entferne danach auch „Signal Pebble“ in Signal unter Gekoppelte Geräte.',
+		remove: 'Entfernen', seen: 'Zuletzt aktiv', unofficial: 'Inoffiziell. Keine Verbindung zu Signal Messenger oder der Signal Foundation.', source: 'Quellcode (AGPL-3.0)',
 		e: {
-			user_invalid: 'Das ist keine Matrix-Adresse. Sie sieht aus wie @anna:example.org.', user_not_allowed: 'Dieses Konto ist hier nicht zugelassen. Frag die Person, die den Server betreibt.',
-			server_unreachable: 'Dein Homeserver antwortet nicht. Versuch es später noch einmal.', no_login_method: 'Dieser Homeserver bietet hier keine Anmeldung an.',
-			wrong_password: 'Adresse oder Passwort falsch.', wrong_account: 'Du hast dich mit einem anderen Konto angemeldet. Bitte noch einmal.',
-			slow_down: 'Zu viele Versuche. Warte ein paar Minuten.', login_failed: 'Die Anmeldung hat nicht geklappt. Bitte noch einmal.', login_refused: 'Dein Homeserver hat die Anmeldung abgelehnt.', oauth_register_failed: 'Dein Homeserver akzeptiert diese Bridge nicht.',
-			login_expired: 'Das hat zu lange gedauert. Bitte noch einmal.', login_cancelled: 'Anmeldung abgebrochen.', wrong_recovery_key: 'Der Schlüssel stimmt nicht. Prüfe ihn auf Tippfehler.',
-			no_recovery: 'Dein Konto hat noch keinen Wiederherstellungsschlüssel. Erstelle einen in den Verschlüsselungs- oder Sicherheitseinstellungen deiner Matrix-App (oft „Backup“ genannt) und komm dann zurück.', verify_failed: 'Das hat nicht geklappt. Bitte noch einmal.',
-			check_no_app: 'Noch keine deiner Matrix-Apps kann das bestätigen. Verifiziere zuerst eine davon oder nimm den Wiederherstellungsschlüssel.', check_cancelled: 'In deiner Matrix-App abgebrochen.',
-			check_timeout: 'Es kam keine Antwort. Bitte noch einmal.', check_mismatch: 'Sie waren verschieden, deshalb wurde nichts bestätigt. Bitte noch einmal.',
-			check_no_keys: 'Bestätigt, aber deine Matrix-App hat die Schlüssel nicht weitergegeben. Lass sie offen und versuch es noch einmal oder nimm den Wiederherstellungsschlüssel.',
-			code_unknown: 'Keine Uhr zeigt diesen Code. Prüfe die Zahl oder öffne die App auf der Uhr neu.', push_unknown: 'Mitteilungen dieses Browsers werden nicht unterstützt.',
-			no_chats: 'Noch keine Chats gefunden. Warte nach der Anmeldung einen Moment.', not_ready: 'Verbindung wird noch aufgebaut. Gleich noch einmal versuchen.', settings_empty: 'Behalte mindestens eine Antwort und eine Reaktion.',
-			offline: 'Keine Verbindung. Versuch es noch einmal.', other: 'Etwas ist schiefgegangen. Bitte noch einmal.',
+			slow_down: 'Zu viele Versuche. Warte ein paar Minuten.', signal_unreachable: 'Signal ist gerade nicht erreichbar. Versuch es bald noch einmal.', link_expired: 'Der Code ist abgelaufen. Lass dir einen neuen zeigen.',
+			link_failed: 'Das Verknüpfen hat nicht geklappt. Versuch es noch einmal.', already_linked: 'Dieses Konto ist schon verknüpft. Melde dich stattdessen mit einem Code an.', user_not_allowed: 'Dieses Konto darf diese Bridge nicht nutzen. Frag, wer sie betreibt, und entferne „Signal Pebble“ aus deinen gekoppelten Geräten.',
+			wrong_password: 'Das Einrichtungspasswort stimmt nicht.', wrong_code: 'Der Code stimmt nicht oder ist zu alt.', code_unknown: 'Keine Uhr zeigt diese Ziffern. Öffne die App auf der Uhr neu.', push_unknown: 'Mitteilungen dieses Browsers gehen hier nicht.',
+			settings_empty: 'Behalte mindestens eine Schnellantwort und eine Reaktion.', disconnect_failed: 'Die Bridge konnte ihre Schlüssel nicht löschen, deshalb wurde nichts geändert. Versuch es bald noch einmal.', offline: 'Keine Verbindung zur Bridge.', other: 'Das hat nicht geklappt. Versuch es noch einmal.',
 		},
 	},
-};
-
-const EMOJI_DE = {
-	Dog: 'Hund', Cat: 'Katze', Lion: 'Löwe', Horse: 'Pferd', Unicorn: 'Einhorn', Pig: 'Schwein', Elephant: 'Elefant', Rabbit: 'Hase', Panda: 'Panda', Rooster: 'Hahn', Penguin: 'Pinguin', Turtle: 'Schildkröte', Fish: 'Fisch', Octopus: 'Oktopus', Butterfly: 'Schmetter\u00ADling', Flower: 'Blume', Tree: 'Baum', Cactus: 'Kaktus', Mushroom: 'Pilz', Globe: 'Globus', Moon: 'Mond', Cloud: 'Wolke', Fire: 'Feuer', Banana: 'Banane', Apple: 'Apfel', Strawberry: 'Erdbeere', Corn: 'Mais', Pizza: 'Pizza', Cake: 'Kuchen', Heart: 'Herz', Smiley: 'Smiley', Robot: 'Roboter', Hat: 'Hut', Glasses: 'Brille', Spanner: 'Schrauben\u00ADschlüssel', Santa: 'Weihnachts\u00ADmann', Umbrella: 'Regenschirm', Hourglass: 'Sanduhr', Clock: 'Uhr', Gift: 'Geschenk', Book: 'Buch', Pencil: 'Bleistift', Paperclip: 'Büroklammer', Scissors: 'Schere', Lock: 'Schloss', Key: 'Schlüssel', Hammer: 'Hammer', Telephone: 'Telefon', Flag: 'Flagge', Train: 'Zug', Bicycle: 'Fahrrad', Aeroplane: 'Flugzeug', Rocket: 'Rakete', Trophy: 'Pokal', Ball: 'Ball', Guitar: 'Gitarre', Trumpet: 'Trompete', Bell: 'Glocke', Anchor: 'Anker', Headphones: 'Kopfhörer', Folder: 'Ordner', Pin: 'Stecknadel',
-	'Thumbs Up': 'Daumen hoch', 'Light Bulb': 'Glühbirne',
 };
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
+const wait = ms => new Promise(done => { setTimeout(done, ms); });
 const android = /Android/.test(navigator.userAgent);
 const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// This page also opens inside the watch app's settings, where it can talk to the watch
+const pebble = window.Pebble && typeof window.Pebble.sendMessage === 'function' ? window.Pebble : null;
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window;
 let lang = localStorage.lang || (navigator.language.startsWith('de') ? 'de' : 'en');
 let me = null;
-// The same page also opens inside the settings of the Pebble app, next to the watch itself
-const pebble = window.Pebble && typeof window.Pebble.sendMessage === 'function' ? window.Pebble : null;
 
 const t = key => TEXT[lang][key];
 function translate() {
 	document.documentElement.lang = lang;
-	for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+	document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
 }
 
 let noticeTimer;
@@ -125,9 +86,9 @@ function notice(text) {
 	clearTimeout(noticeTimer);
 	$('notice').textContent = text;
 	show('notice', true);
-	noticeTimer = setTimeout(() => show('notice', false), 8000);
+	noticeTimer = setTimeout(show, 8000, 'notice', false);
 }
-const failed = code => notice(TEXT[lang].e[code] || TEXT[lang].e.other);
+const failed = code => notice(t('e')[code] || t('e').other);
 
 async function call(method, path, body) {
 	let res, data;
@@ -141,273 +102,204 @@ async function call(method, path, body) {
 	return data;
 }
 
-// Runs an action once, with its button disabled meanwhile, and says what went wrong.
-function on(id, event, action) {
-	$(id).addEventListener(event, async e => {
-		e.preventDefault();
-		const buttons = e.target.tagName === 'FORM' ? e.target.querySelectorAll('button') : [$(id)];
-		buttons.forEach(b => { b.disabled = true; });
-		try {
-			await action(e);
-		} catch (err) {
-			if (err.code === 'signed_out') await refresh();
-			else { if (!err.code) console.error(err); failed(err.code); }
-		}
-		buttons.forEach(b => { b.disabled = false; });
-	});
+async function attempt(action, ...buttons) {
+	buttons.forEach(b => { b.disabled = true; });
+	try {
+		await action();
+	} catch (err) {
+		if (!err.code) console.error(err);
+		if (err.code === 'signed_out') await refresh(); else failed(err.code);
+	}
+	buttons.forEach(b => { b.disabled = false; });
+}
+const click = (id, action) => $(id).addEventListener('click', () => attempt(action, $(id)));
+const submit = (id, action) => $(id).addEventListener('submit', e => {
+	e.preventDefault();
+	attempt(action, ...e.target.querySelectorAll('button'));
+});
+
+function row(title, detail, control) {
+	const li = document.createElement('li'), text = document.createElement('span');
+	text.textContent = title;
+	if (detail) text.append(Object.assign(document.createElement('small'), { textContent: detail }));
+	li.append(text, control);
+	return li;
 }
 
 async function refresh() {
-	try {
-		me = await call('GET', 'me');
-	} catch (err) {
-		if (err.code !== 'signed_out') return failed(err.code);
-		me = null;
-	}
-	show('signin', !me);
-	show('verify', me && !me.verified);
-	show('home', me && me.verified);
-	watchCheck();
+	me = await call('GET', 'me').catch(err => { if (err.code !== 'signed_out') failed(err.code); return null; });
+	show('welcome', !me);
+	show('home', !!me);
 	show('disconnect', true);
-	show('disconnect-sure', false);
+	show('sure', false);
 	if (!me) return;
-	// The same form also opens the backup of older messages later on
-	show('older', me.verified && !me.backup);
-	$(me.verified ? 'older' : 'check-idle').append($('with-key'));
 	if (me.settings.lang !== lang) {
 		lang = localStorage.lang = me.settings.lang;
 		translate();
 	}
-	$('who').textContent = me.user;
-	$('sync').textContent = t(me.sync && me.sync.type === 'ok' ? 'connected' : 'not_connected');
 	devices('watches', 'watch');
 	devices('phones', 'android');
-	show('pbw', !pebble && me.files.includes('wristrix.pbw'));
-	show('store', !pebble);
-	$('store-address').textContent = `${t('store_address')} ${location.origin}`;
-	if (pebble && me.verified) connectWatch();
+	$('who').textContent = me.user;
+	show('logout-others', me.sessions > 0);
+	$('state').textContent = t(me.connected ? 'connected' : 'not_connected');
+	show('pbw', !pebble && me.files.includes('signal-pebble.pbw'));
 	show('android', android);
-	show('apk', !pebble && me.files.includes('wristrix.apk'));
+	show('elsewhere', !android);
+	show('apk', !pebble && me.files.includes('signal-pebble.apk'));
 	show('connect-phone', !pebble);
 	show('in-browser', !!pebble);
-	$('popups').checked = me.settings.popups;
-	$('favourites').checked = me.settings.favourites;
-	$('groups').value = me.settings.groups;
-	$('favourite-alerts').checked = me.settings.favourite_alerts;
-	$('quick').value = me.settings.quick.join('\n');
-	$('reactions').value = me.settings.reactions.join(' ');
-	$('lang').value = me.settings.lang;
-	await pushState();
+	const s = me.settings;
+	$('popups').checked = s.popups;
+	$('favourites').checked = s.favourites;
+	$('groups').value = s.groups;
+	$('favourite-alerts').checked = s.favourite_alerts;
+	$('quick').value = s.quick.join('\n');
+	$('reactions').value = s.reactions.join(' ');
+	$('lang').value = s.lang;
+	if (pebble) connectWatch();
+	await Promise.all([showChats(), pushState()]);
 }
 
 function devices(list, kind) {
 	$(list).replaceChildren(...me.devices.filter(d => d.kind === kind).map(d => {
-		const li = document.createElement('li'), text = document.createElement('span'), small = document.createElement('small'), b = document.createElement('button');
-		text.textContent = d.name || (kind === 'watch' ? 'Pebble' : 'Android');
-		small.textContent = `${t('seen')}: ${new Date(d.seen).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}`;
-		text.append(small);
-		b.textContent = t('remove');
-		b.className = 'second';
-		b.onclick = async () => {
-			b.disabled = true;
+		const b = Object.assign(document.createElement('button'), { textContent: t('remove'), className: 'second' });
+		b.onclick = () => attempt(async () => {
 			removed = true;
-			try { await call('DELETE', 'devices/' + d.id); } catch (err) { failed(err.code); }
+			await call('DELETE', 'devices/' + d.id);
 			await refresh();
-		};
-		li.append(text, b);
-		return li;
+		}, b);
+		return row(d.name || kind, `${t('seen')}: ${new Date(d.seen).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}`, b);
 	}));
 }
 
-// --- sign-in ---
-
-on('user-form', 'submit', async () => {
-	const o = await call('POST', 'login/options', { user: $('user').value });
-	$('user').value = o.user;
-	show('password-form', o.password);
-	show('redirect', o.oauth || o.sso);
-	$('redirect').dataset.sso = o.sso;
-	$('user-form').querySelector('button').hidden = true;
-	if (o.password) $('password').focus();
-});
-$('user').addEventListener('input', () => {
-	show('password-form', false);
-	show('redirect', false);
-	$('user-form').querySelector('button').hidden = false;
-});
-on('password-form', 'submit', async () => {
-	await call('POST', 'login/password', { user: $('user').value, password: $('password').value, lang });
-	$('password').value = '';
-	await refresh();
-});
-on('redirect', 'click', async () => {
-	location.href = (await call('POST', 'login/redirect', { user: $('user').value, lang, sso: $('redirect').dataset.sso === 'true' })).url;
-});
-on('verify-form', 'submit', async () => {
-	await call('POST', 'verify', { key: $('key').value });
-	$('key').value = '';
-	await refresh();
-});
-
-// --- confirming with another Matrix app ---
-
-let checkTimer, checkShown = '';
-function showCheck(s) {
-	if (s.error) failed(s.error);
-	const now = JSON.stringify([s, lang]);
-	if (now === checkShown) return; // do not disturb a screen reader or a button being pressed
-	checkShown = now;
-	show('check-idle', s.stage === 'idle');
-	show('check-now', s.stage !== 'idle');
-	if (s.stage === 'idle') return;
-	$('check-say').textContent = t('say_' + (s.stage === 'emoji' && !s.emoji ? 'numbers' : s.stage));
-	show('check-qr', s.stage === 'qr');
-	if (s.qr) $('check-qr').src = '/web/check/qr.png?' + s.qr;
-	else $('check-qr').removeAttribute('src');
-	show('check-emoji', !!s.emoji);
-	$('check-emoji').replaceChildren(...(s.emoji || []).map(([emoji, name]) => {
-		const li = document.createElement('li'), big = document.createElement('span');
-		big.textContent = emoji;
-		li.append(big, lang === 'de' ? EMOJI_DE[name] || name : name);
-		return li;
+async function showChats() {
+	const { chats } = await call('GET', 'chats');
+	if (!chats.length) return $('chats').replaceChildren(row(t('chats_none'), '', ''));
+	$('chats').replaceChildren(...chats.map(c => {
+		const choice = document.createElement('select');
+		choice.ariaLabel = c.name;
+		choice.append(...['normal', 'favourite', 'muted'].map(value => new Option(t(value), value)));
+		choice.value = c.muted ? 'muted' : c.favourite ? 'favourite' : 'normal';
+		choice.onchange = () => attempt(() => call('POST', 'chats/' + c.id, { favourite: choice.value === 'favourite', muted: choice.value === 'muted' }), choice);
+		return row(c.name, '', choice);
 	}));
-	show('check-numbers', !!s.numbers);
-	$('check-numbers').textContent = (s.numbers || []).join(' – ');
-	const asks = s.stage === 'emoji' || s.stage === 'scanned';
-	show('check-yes', asks);
-	show('check-compare', s.stage === 'qr');
-	if (asks) $('check-yes').textContent = t('yes_' + s.stage);
-	$('check-no').textContent = t(asks ? 'no_' + s.stage : 'cancel');
 }
 
-// While the question is open, the page follows what happens in the other app.
-async function watchCheck() {
-	clearTimeout(checkTimer);
-	if (!me || me.verified) return;
+// --- signing in ---
+
+click('link-start', async () => {
+	const link = await call('POST', 'login/link', { lang, password: $('password').value });
+	$('qr').src = link.qr;
+	show('link-now', true);
 	try {
-		const s = await call('GET', 'check');
-		if (s.done) {
-			await refresh();
-			return notice(t('checked'));
+		for (const end = Date.now() + link.expires * 1000 + 10000; Date.now() < end;) {
+			await wait(1500);
+			const state = await call('POST', 'login/linked', { secret: link.secret }).catch(err => {
+				if (err.code !== 'offline') throw err; // the phone may switch networks meanwhile
+				return {};
+			});
+			if (state.done) return await refresh();
 		}
-		showCheck(s);
-	} catch (err) {
-		if (err.code === 'signed_out') return refresh();
-	}
-	clearTimeout(checkTimer);
-	checkTimer = setTimeout(watchCheck, 1200);
-}
-const checkStep = what => async () => {
-	try {
-		showCheck(await call('POST', 'check', { do: what }));
+		throw { code: 'link_expired' };
 	} finally {
-		watchCheck();
+		show('link-now', false);
+		$('qr').removeAttribute('src');
 	}
-};
-on('check-start', 'click', checkStep('start'));
-on('check-yes', 'click', checkStep('yes'));
-on('check-compare', 'click', checkStep('emoji'));
-on('check-no', 'click', checkStep('no'));
+});
+let codeSecret = '';
+submit('number-form', async () => {
+	codeSecret = (await call('POST', 'login/code', { number: $('number').value, password: $('password').value })).secret;
+	show('code-form', true);
+	$('signin-code').focus();
+	notice(t('code_sent'));
+});
+submit('code-form', async () => {
+	await call('POST', 'login/code', { secret: codeSecret, code: $('signin-code').value });
+	$('signin-code').value = '';
+	show('code-form', false);
+	await refresh();
+});
 
-// --- devices ---
+// --- everything else ---
 
-on('link-form', 'submit', async () => {
+submit('watch-form', async () => {
 	await call('POST', 'link', { code: $('code').value });
 	$('code').value = '';
 	await refresh();
-	notice(t('linked'));
+	notice(t('watch_connected'));
 });
-on('connect-phone', 'click', async () => {
+click('connect-phone', async () => {
 	const { code } = await call('POST', 'phone');
-	location.href = `wristrix://connect?server=${encodeURIComponent(location.origin)}&code=${code}`;
+	location.href = `signalpebble://connect?server=${encodeURIComponent(location.origin)}&code=${code}`;
 });
-on('test', 'click', async () => {
+click('test', async () => {
 	await call('POST', 'test');
 	notice(t('test_sent'));
 });
-on('settings-form', 'submit', async () => {
-	await call('POST', 'settings', { lang: $('lang').value, popups: $('popups').checked, favourites: $('favourites').checked,
-		groups: $('groups').value, favourite_alerts: $('favourite-alerts').checked,
-		quick: $('quick').value.split('\n'), reactions: $('reactions').value.split(/\s+/) });
+submit('settings-form', async () => {
+	await call('POST', 'settings', { lang: $('lang').value, popups: $('popups').checked, favourites: $('favourites').checked, groups: $('groups').value,
+		favourite_alerts: $('favourite-alerts').checked, quick: $('quick').value.split('\n'), reactions: $('reactions').value.split(/\s+/) });
 	await refresh();
 	notice(t('saved'));
 });
-on('logout', 'click', async () => { await call('POST', 'logout'); await refresh(); });
-const sure = on => { show('disconnect', !on); show('disconnect-sure', on); };
-on('disconnect', 'click', async () => sure(true));
-on('disconnect-no', 'click', async () => sure(false));
-on('disconnect-yes', 'click', async () => {
-	await call('POST', 'disconnect');
+click('logout', async () => { await call('POST', 'logout'); await refresh(); });
+click('logout-others', async () => {
+	await call('POST', 'logout/others');
 	await refresh();
+	notice(t('logged_out'));
 });
+const ask = on => { show('disconnect', !on); show('sure', on); };
+click('disconnect', async () => ask(true));
+click('disconnect-no', async () => ask(false));
+click('disconnect-yes', async () => { await call('POST', 'disconnect'); await refresh(); });
 
 // --- inside the Pebble app ---
 
-const wait = ms => new Promise(done => { setTimeout(done, ms); });
-// Asks the part of Wristrix that runs next to the watch. Without the watch app open there is no answer.
-const ask = message => Promise.race([pebble.sendMessage('pkjs', message), wait(5000)]).then(a => (a && !a.error ? a : {}), () => ({}));
+const watchSays = message => Promise.race([pebble.sendMessage('pkjs', message), wait(5000)]).then(a => (a && !a.error ? a : {}), () => ({}));
+let connecting = false, removed = false;
 
-// A connected watch is as good as a sign-in.
-async function signInWithWatch() {
-	if (!(await ask({ type: 'get' })).linked) return;
-	const { code } = await ask({ type: 'session' });
-	if (code) await call('POST', 'login/watch', { code }).catch(() => {});
-}
-
-// Takes the code straight from the watch, so that nobody has to type it.
-let connecting = false, connected = false, removed = false;
 async function connectWatch() {
-	if (connecting || connected || removed) return;
+	if (connecting || removed) return;
 	connecting = true;
-	show('link-form', false);
-	show('get-watch', false);
+	show('add-watch', false);
 	show('in-app', true);
-	let fresh = false;
-	for (let tries = 0; tries < 8 && !connected; tries++) {
-		const watch = await ask({ type: 'get' });
-		if (watch.linked) connected = true;
-		else if (watch.code) connected = fresh = await call('POST', 'link', { code: watch.code }).then(() => true, () => false);
-		if (!connected) await wait(1000);
+	let done = false, fresh = false;
+	for (let i = 0; i < 8 && !done; i++) {
+		const watch = await watchSays({ type: 'get' });
+		if (watch.linked) done = true;
+		else if (watch.code) done = fresh = await call('POST', 'link', { code: watch.code }).then(() => true, () => false);
+		if (!done) await wait(1000);
 	}
 	show('in-app', false);
-	show('link-form', !connected);
-	show('get-watch', !connected);
+	show('add-watch', !done);
 	if (fresh) {
 		await refresh();
-		notice(t('linked'));
+		notice(t('watch_connected'));
 	}
-	connecting = false;
+	connecting = done; // no need to ask again
 }
-on('in-browser', 'click', async () => { await pebble.openUrl(location.origin); });
+click('in-browser', async () => { await pebble.openUrl(location.origin); });
 
 // --- notifications ---
 
-const canPush = 'serviceWorker' in navigator && 'PushManager' in window;
 const subscription = async () => canPush && (await navigator.serviceWorker.ready).pushManager.getSubscription();
-
 async function pushState() {
-	// On Android the app does this job better, so the page only offers it elsewhere.
-	if (android || (!canPush && !apple)) return show('webpush', false);
-	show('webpush', true);
-	show('iphone', apple);
-	const needsInstall = apple && !installed;
-	const sub = needsInstall ? null : await subscription();
-	const isOn = !!sub && me.push.some(p => p.endpoint === sub.endpoint);
-	if (isOn) $('push-more').open = true;
-	$('push-text').textContent = t(needsInstall ? 'push_install' : isOn ? 'push_is_on' : 'push_text');
-	show('push-more', !pebble);
-	show('push-on', !needsInstall && !isOn);
-	show('push-off', isOn);
+	show('push', !android && !pebble && (canPush || apple));
+	const install = apple && !installed;
+	const sub = install ? null : await subscription();
+	const on = !!sub && me.push.some(p => p.endpoint === sub.endpoint);
+	$('push-text').textContent = t(install ? 'push_install' : 'push_text');
+	show('push-on', !install && !on);
+	show('push-off', on);
 }
-on('push-on', 'click', async () => {
+click('push-on', async () => {
 	if (await Notification.requestPermission() !== 'granted') return notice(t('push_denied'));
-	const pm = (await navigator.serviceWorker.ready).pushManager;
 	const key = Uint8Array.from(atob(me.vapid.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-	const sub = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+	const sub = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 	await call('POST', 'push', sub.toJSON());
 	await refresh();
 });
-on('push-off', 'click', async () => {
+click('push-off', async () => {
 	const sub = await subscription();
 	if (sub) {
 		await call('POST', 'push/remove', { endpoint: sub.endpoint });
@@ -418,20 +310,17 @@ on('push-off', 'click', async () => {
 
 translate();
 if (canPush) navigator.serviceWorker.register('/sw.js');
-const error = /^#error=(\w+)$/.exec(location.hash);
-if (error) {
-	history.replaceState(null, '', '/');
-	failed(error[1]);
-}
 (async () => {
 	if (pebble) {
-		setInterval(() => ask({ type: 'get' }), 60000); // keeps the watch app open
-		if (!await call('GET', 'me').catch(() => null)) await signInWithWatch();
+		setInterval(watchSays, 60000, { type: 'get' }); // keeps the watch app open
+		const known = await call('GET', 'me').catch(() => null);
+		if (!known && (await watchSays({ type: 'get' })).linked) { // the watch vouches for its wearer
+			const { code } = await watchSays({ type: 'session' });
+			if (code) await call('POST', 'login/watch', { code }).catch(() => {});
+		}
 	}
 	await refresh();
 })();
 document.addEventListener('visibilitychange', () => {
-	if (!document.hidden && me && !me.verified) watchCheck();
-	// Coming back after connecting the app shows the new device, without touching a half-filled form.
-	if (!document.hidden && me && me.verified && !document.activeElement.matches('input, textarea, select')) refresh();
+	if (!document.hidden && me && !document.activeElement.matches('input, textarea, select')) refresh();
 });

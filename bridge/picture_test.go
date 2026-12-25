@@ -2,32 +2,11 @@ package main
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"image"
 	"image/color"
+	"math"
 	"testing"
-
-	"maunium.net/go/mautrix/event"
-
-	"go.mau.fi/gomuks/pkg/hicli/database"
 )
-
-func TestPictureOf(t *testing.T) {
-	for content, want := range map[string]*Picture{
-		`{"msgtype":"m.image","body":"a.jpg","url":"mxc://a/b","info":{"w":40,"h":30}}`:                           {40, 30, ""},
-		`{"msgtype":"m.image","body":"Hi","filename":"a.jpg","url":"mxc://a/b"}`:                                  {0, 0, "Hi"},
-		`{"msgtype":"m.video","body":"a.mp4","url":"mxc://a/b","info":{"w":4,"h":3,"thumbnail_url":"mxc://a/c"}}`: {4, 3, ""},
-		`{"msgtype":"m.video","body":"a.mp4","url":"mxc://a/b"}`:                                                  nil,
-		`{"msgtype":"m.image","body":"a.jpg"}`:                                                                    nil,
-		`{"msgtype":"m.text","body":"a"}`:                                                                         nil,
-		`{"msgtype":"m.image","body":"a.jpg","url":"mxc://a/b","info":{"w":-5,"h":99999999}}`:                     {0, 0, ""},
-	} {
-		got, _, _ := pictureOf(&database.Event{Type: event.EventMessage.Type, Content: json.RawMessage(content)})
-		if (got == nil) != (want == nil) || got != nil && *got != *want {
-			t.Errorf("%s: %+v", content, got)
-		}
-	}
-}
 
 func TestUpright(t *testing.T) {
 	// A phone held upright stores the picture lying down: its top is on the left (6)
@@ -94,4 +73,66 @@ func TestPartForPebble(t *testing.T) {
 	if got := reduce(landscape(400, 300), 100).Bounds(); got != image.Rect(0, 0, 100, 75) {
 		t.Error(got)
 	}
+}
+
+// landscape is a picture with soft colours, hard edges and small details: a lake in the mountains at sunset.
+func landscape(w, h int) image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	mix := func(a, b [3]float64, t float64) (c [3]float64) {
+		t = min(max(t, 0), 1)
+		for i := range c {
+			c[i] = a[i] + (b[i]-a[i])*t
+		}
+		return
+	}
+	ridge := func(x, height, rough, seed float64) float64 {
+		y := 0.0
+		for n, size := 1.0, 0.5; n < 40; n, size = n*2, size*0.55 {
+			y += size * (1 - math.Abs(math.Sin(x*n*3+seed*n)))
+		}
+		return height - rough*y
+	}
+	const shore = 0.68
+	// What is there above the water
+	scene := func(x, y float64) [3]float64 {
+		wide := (x - 0.64) * float64(w) / float64(h)
+		c := mix([3]float64{60, 70, 170}, [3]float64{255, 150, 90}, y/0.5)
+		sun := math.Hypot(wide, y-0.36)
+		c = mix([3]float64{255, 225, 150}, c, sun/0.4)
+		if sun < 0.075 {
+			c = [3]float64{255, 250, 210}
+		}
+		if top := ridge(x, 0.6, 0.42, 1.9); y > top {
+			c = mix([3]float64{190, 110, 150}, [3]float64{225, 150, 140}, (y-top)/0.3)
+			if y < 0.33+0.025*math.Sin(x*70)+0.012*math.Sin(x*170) {
+				c = [3]float64{255, 235, 230} // snow
+			}
+		}
+		if top := ridge(x+0.3, 0.64, 0.2, 4.1); y > top {
+			c = mix([3]float64{90, 60, 120}, [3]float64{130, 80, 130}, (y-top)/0.2)
+		}
+		// Firs on both sides
+		away := math.Abs(x-0.52) * 2
+		for _, size := range []float64{0.05, 0.032} {
+			at := math.Mod(x/size, 1) - 0.5
+			tall := (0.12 + 0.5*math.Pow(away, 3)) * (0.75 + 0.25*math.Sin(math.Floor(x/size)*7))
+			if up := shore - y; up >= 0 && away > 0.25 && math.Abs(at) < 0.5*(1-up/tall)*(0.65+0.35*math.Mod(up*40, 1)) {
+				c = [3]float64{20, 45, 50}
+			}
+		}
+		return c
+	}
+	for y := range h {
+		for x := range w {
+			fx, fy := float64(x)/float64(w), float64(y)/float64(h)
+			c := scene(fx, min(fy, shore))
+			if fy > shore {
+				deep := (fy - shore) / (1 - shore)
+				wave := 0.006 * math.Sin(fy*260+3*math.Sin(fx*11)) * (1 + 3*deep)
+				c = mix(scene(fx+wave, shore-(fy-shore)*1.5), [3]float64{20, 40, 100}, 0.25+0.45*deep)
+			}
+			img.Set(x, y, color.RGBA{uint8(c[0]), uint8(c[1]), uint8(c[2]), 255})
+		}
+	}
+	return img
 }

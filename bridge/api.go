@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math/big"
 	"net"
 	"net/http"
+	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,12 +23,6 @@ import (
 	"github.com/SherClockHolmes/webpush-go"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	"go.mau.fi/util/variationselector"
-	"maunium.net/go/mautrix"
-	"maunium.net/go/mautrix/event"
-	"maunium.net/go/mautrix/id"
-
-	"go.mau.fi/gomuks/pkg/hicli/database"
 )
 
 //go:embed all:web
@@ -39,11 +36,22 @@ type limiter struct {
 
 func newLimiter() *limiter { return &limiter{m: map[string][]time.Time{}} }
 
+const maxLimited = 10_000
+
+// makeRoom forgets who has not come back for the longest time.
+func (l *limiter) makeRoom() {
+	keys := slices.Collect(maps.Keys(l.m))
+	slices.SortFunc(keys, func(a, b string) int { return l.m[a][len(l.m[a])-1].Compare(l.m[b][len(l.m[b])-1]) })
+	for _, k := range keys[:len(keys)/4] {
+		delete(l.m, k)
+	}
+}
+
 func (l *limiter) ok(key string, n int, span time.Duration) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.m) > 10_000 {
-		clear(l.m)
+	if len(l.m) >= maxLimited {
+		l.makeRoom()
 	}
 	var recent []time.Time
 	for _, t := range l.m[key] {
@@ -72,7 +80,7 @@ type pairings struct {
 }
 
 type claim struct {
-	user  id.UserID
+	user  UserID
 	at    time.Time
 	watch int64 // opens a web session for this watch; 0 connects the Android app
 }
@@ -133,7 +141,7 @@ func (p *pairings) link(code string, create func(name string) (string, error)) e
 	return userError("code_unknown")
 }
 
-func (p *pairings) newClaim(user id.UserID, watch int64) string {
+func (p *pairings) newClaim(user UserID, watch int64) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for k, c := range p.claims {
@@ -189,13 +197,29 @@ func (b *Bridge) fail(w http.ResponseWriter, r *http.Request, err error) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
+// clientIP says who is asking, for the limits. Everybody with IPv6 has a whole /64 of addresses, so that counts as one.
 func (b *Bridge) clientIP(r *http.Request) string {
+	ip := b.address(r)
+	if a, err := netip.ParseAddr(ip); err == nil && a.Is6() && !a.Is4In6() {
+		if net, err := a.WithZone("").Prefix(64); err == nil {
+			return net.String()
+		}
+	}
+	return ip
+}
+
+func (b *Bridge) address(r *http.Request) string {
 	if b.cfg.TrustProxy {
 		// The last entry is the one our own proxy added.
 		parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
 		if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
 			return ip
 		}
+	}
+	if !b.cfg.TrustProxy && r.Header.Get("X-Forwarded-For") != "" {
+		b.warned.Do(func() {
+			b.log.Warn().Msg("Requests come through a proxy, so all visitors share one limit. If it is yours, set TRUST_PROXY=true")
+		})
 	}
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	return host
@@ -206,6 +230,15 @@ func body[T any](r *http.Request) (v T, err error) {
 		err = userError("bad_request")
 	}
 	return
+}
+
+// free is for requests that need a long secret anyway. A limit would only let strangers lock people out.
+func (b *Bridge) free(h handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := h(w, r); err != nil {
+			b.fail(w, r, err)
+		}
+	}
 }
 
 type handler func(w http.ResponseWriter, r *http.Request) error
@@ -234,14 +267,14 @@ func (b *Bridge) setSession(w http.ResponseWriter, value string, life time.Durat
 		HttpOnly: true, Secure: b.cfg.BaseURL.Scheme == "https", SameSite: http.SameSiteLaxMode})
 }
 
-// web handles requests from the signed-in web page. The account is nil if Matrix ended the session.
+// web handles requests from the signed-in web page. There is no account if Signal ended the link.
 func (b *Bridge) web(h func(w http.ResponseWriter, r *http.Request, d *Device, a *Account) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var d *Device
 		if c, err := r.Cookie(b.cookieName()); err == nil {
 			d = b.store.deviceByToken(c.Value)
 		}
-		if d == nil || d.Kind != "web" || !b.cfg.allowed(d.User) {
+		if d == nil || d.Kind != "web" || !b.allowed(d.User) {
 			b.fail(w, r, userError("signed_out"))
 			return
 		}
@@ -266,9 +299,6 @@ func (a *Account) ready() error {
 	if a == nil {
 		return userError("signed_out")
 	}
-	if a.cli.Account == nil || !a.cli.VerificationState.IsVerified {
-		return userError("not_ready")
-	}
 	return nil
 }
 
@@ -276,7 +306,7 @@ func (a *Account) ready() error {
 func (b *Bridge) device(h func(w http.ResponseWriter, r *http.Request, a *Account) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		d := b.store.deviceByToken(bearer(r))
-		if d == nil || d.Kind == "web" || !b.cfg.allowed(d.User) {
+		if d == nil || d.Kind == "web" || !b.allowed(d.User) {
 			// Not the same as signed_out: this device was removed and has to be linked again.
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -292,7 +322,7 @@ func (b *Bridge) device(h func(w http.ResponseWriter, r *http.Request, a *Accoun
 	}
 }
 
-func (b *Bridge) chatOf(r *http.Request, a *Account) (int64, id.RoomID, error) {
+func (b *Bridge) chatOf(r *http.Request, a *Account) (int64, ChatID, error) {
 	handle, err := strconv.ParseInt(r.PathValue("chat"), 10, 64)
 	if err != nil {
 		return 0, "", errNotFound
@@ -300,13 +330,6 @@ func (b *Bridge) chatOf(r *http.Request, a *Account) (int64, id.RoomID, error) {
 	room, err := b.store.chatRoom(a.User, handle)
 	if err != nil {
 		return 0, "", errNotFound
-	}
-	if user, ok := person(room); ok {
-		if direct, err := a.directRoom(a.ctx(r.Context()), user); err != nil {
-			return 0, "", err
-		} else if direct != "" {
-			room = direct
-		}
 	}
 	return handle, room, nil
 }
@@ -319,41 +342,60 @@ func (b *Bridge) routes() http.Handler {
 
 	m.HandleFunc("GET /get/{file}", b.download)
 
-	// Sign-in
-	m.HandleFunc("POST /web/login/options", b.open(30, func(w http.ResponseWriter, r *http.Request) error {
-		in, err := body[struct{ User string }](r)
+	// Linking a Signal account, and signing in again with a code
+	m.HandleFunc("POST /web/login/link", b.free(func(w http.ResponseWriter, r *http.Request) error {
+		in, err := body[struct{ Lang, Password string }](r)
 		if err != nil {
 			return err
 		}
-		user, err := b.parseUser(in.User)
-		if err != nil {
+		if err = b.passwordOK(r.Context(), in.Password); err != nil {
 			return err
 		}
-		o, err := b.loginOptions(r.Context(), user)
+		picture, secret, err := b.startLink(r.Context(), in.Lang)
 		if err == nil {
-			reply(w, o)
+			reply(w, map[string]any{"qr": picture, "secret": secret, "expires": int(linkLife.Seconds())})
 		}
 		return err
 	}))
-	m.HandleFunc("POST /web/login/password", b.open(10, func(w http.ResponseWriter, r *http.Request) error {
-		in, err := body[struct{ User, Password, Lang string }](r)
+	m.HandleFunc("POST /web/login/linked", b.free(func(w http.ResponseWriter, r *http.Request) error {
+		in, err := body[struct{ Secret string }](r)
 		if err != nil {
 			return err
 		}
-		user, err := b.parseUser(in.User)
+		user, done, err := b.links.linked(in.Secret)
 		if err != nil {
 			return err
 		}
-		if err = b.signInPassword(r.Context(), user, in.Password, in.Lang); err != nil {
+		if done {
+			err = b.startSession(w, user, "")
+		}
+		if err == nil {
+			reply(w, map[string]bool{"done": done})
+		}
+		return err
+	}))
+	m.HandleFunc("POST /web/login/code", b.free(func(w http.ResponseWriter, r *http.Request) error {
+		in, err := body[struct{ Number, Password, Secret, Code string }](r)
+		if err != nil {
 			return err
 		}
-		if err = b.startSession(w, user, ""); err == nil {
+		if in.Secret == "" {
+			if err = b.passwordOK(r.Context(), in.Password); err == nil {
+				reply(w, map[string]string{"secret": b.sendCode(in.Number)})
+			}
+			return err
+		}
+		user, err := b.checkCode(in.Secret, in.Code)
+		if err == nil {
+			err = b.startSession(w, user, "")
+		}
+		if err == nil {
 			reply(w, map[string]bool{"ok": true})
 		}
 		return err
 	}))
 	// From the settings in the Pebble app: the watch is connected already, so nobody has to sign in again
-	m.HandleFunc("POST /web/login/watch", b.open(30, func(w http.ResponseWriter, r *http.Request) error {
+	m.HandleFunc("POST /web/login/watch", b.free(func(w http.ResponseWriter, r *http.Request) error {
 		in, err := body[struct{ Code string }](r)
 		if err != nil {
 			return err
@@ -367,95 +409,30 @@ func (b *Bridge) routes() http.Handler {
 		}
 		return err
 	}))
-	m.HandleFunc("POST /web/login/redirect", b.open(20, func(w http.ResponseWriter, r *http.Request) error {
-		in, err := body[struct {
-			User, Lang string
-			SSO        bool
-		}](r)
-		if err != nil {
-			return err
-		}
-		user, err := b.parseUser(in.User)
-		if err != nil {
-			return err
-		}
-		// The cookie ties the answer to this browser, so nobody can be signed in to a stranger's account.
-		bind := randomToken()
-		var target string
-		if in.SSO {
-			target, err = b.startSSO(r.Context(), user, in.Lang, bind)
-		} else if target, err = b.startOAuth(r.Context(), user, in.Lang); err == nil {
-			bind = oauthState(target)
-		}
-		if err != nil {
-			return err
-		}
-		http.SetCookie(w, &http.Cookie{Name: "signin", Value: hashToken(bind), Path: "/signin/", MaxAge: 900, HttpOnly: true,
-			Secure: b.cfg.BaseURL.Scheme == "https", SameSite: http.SameSiteLaxMode})
-		reply(w, map[string]string{"url": target})
-		return nil
-	}))
-	m.HandleFunc("GET /signin/callback", func(w http.ResponseWriter, r *http.Request) {
-		err := b.finishRedirect(w, r)
-		target := "/"
-		if err != nil {
-			var ue userError
-			if !errors.As(err, &ue) {
-				b.log.Err(err).Msg("Sign-in failed")
-				ue = "login_failed"
-			}
-			target = "/#error=" + string(ue)
-		}
-		http.Redirect(w, r, target, http.StatusSeeOther)
-	})
 
 	// Web page
 	m.HandleFunc("GET /web/me", b.web(b.webMe))
-	m.HandleFunc("POST /web/verify", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
-		if !b.limit.ok("verify "+string(a.User), 10, 5*time.Minute) {
-			return userError("slow_down")
+	m.HandleFunc("GET /web/chats", b.web(func(w http.ResponseWriter, _ *http.Request, _ *Device, a *Account) error {
+		chats, err := a.choices()
+		if err == nil {
+			reply(w, map[string]any{"chats": chats})
 		}
-		in, err := body[struct{ Key string }](r)
+		return err
+	}))
+	m.HandleFunc("POST /web/chats/{chat}", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
+		_, chat, err := b.chatOf(r, a)
 		if err != nil {
 			return err
 		}
-		if err = a.verify(context.WithoutCancel(r.Context()), in.Key); err == nil {
+		in, err := body[struct{ Favourite, Muted bool }](r)
+		if err != nil {
+			return err
+		}
+		if err = a.chats.choose(chat, in.Favourite, in.Muted); err == nil {
+			a.tell("chat", chat)
 			reply(w, map[string]bool{"ok": true})
 		}
 		return err
-	}))
-	// The same by emoji or QR code, with an app where the person is signed in already
-	m.HandleFunc("GET /web/check", b.web(func(w http.ResponseWriter, _ *http.Request, _ *Device, a *Account) error {
-		reply(w, a.check.state())
-		return nil
-	}))
-	m.HandleFunc("POST /web/check", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
-		in, err := body[struct{ Do string }](r)
-		if err != nil {
-			return err
-		}
-		if a.ready() == nil {
-			reply(w, a.check.state()) // confirmed in the meantime
-			return nil
-		}
-		if in.Do == "start" && !b.limit.ok("check "+string(a.User), 10, 5*time.Minute) {
-			return userError("slow_down")
-		}
-		if err = a.check.do(context.WithoutCancel(r.Context()), in.Do); err == nil {
-			reply(w, a.check.state())
-		}
-		return err
-	}))
-	m.HandleFunc("GET /web/check/qr.png", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
-		png := a.check.picture()
-		if png == nil {
-			http.NotFound(w, r)
-			return nil
-		}
-		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write(png)
-		return nil
 	}))
 	m.HandleFunc("POST /web/link", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
 		if !b.limit.ok("link "+string(a.User), 10, 5*time.Minute) {
@@ -487,17 +464,18 @@ func (b *Bridge) routes() http.Handler {
 			return errNotFound
 		}
 		if err = b.store.removeDevice(a.User, n); err == nil {
+			b.hub.publish(a.User, Live{Type: liveCheck})
 			reply(w, map[string]bool{"ok": true})
 		}
 		return err
 	}))
 	m.HandleFunc("POST /web/settings", b.web(b.webSettings))
-	m.HandleFunc("POST /web/push", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
+	m.HandleFunc("POST /web/push", b.web(func(w http.ResponseWriter, r *http.Request, d *Device, a *Account) error {
 		in, err := body[webpush.Subscription](r)
 		if err != nil {
 			return err
 		}
-		if err = b.push.subscribe(a.User, &in); err != nil {
+		if err = b.push.subscribe(a.User, d.ID, &in); err != nil {
 			return userError("push_unknown")
 		}
 		reply(w, map[string]bool{"ok": true})
@@ -520,10 +498,18 @@ func (b *Bridge) routes() http.Handler {
 		reply(w, map[string]bool{"ok": err == nil})
 		return nil
 	}))
+	m.HandleFunc("POST /web/logout/others", b.web(func(w http.ResponseWriter, _ *http.Request, d *Device, a *Account) error {
+		err := b.store.endOtherSessions(a.User, d.ID)
+		if err == nil {
+			reply(w, map[string]bool{"ok": true})
+		}
+		return err
+	}))
 	m.HandleFunc("POST /web/disconnect", b.web(func(w http.ResponseWriter, r *http.Request, _ *Device, a *Account) error {
-		// Ends the Matrix session and deletes everything the bridge knows about this person.
-		if err := a.signOut(r.Context()); err != nil {
-			a.log.Warn().Err(err).Msg("Cannot end the Matrix session, deleting local data anyway")
+		// Deletes the keys of this linked device and everything the bridge knows about this person.
+		if err := b.forgetSignal(a.signalName()); err != nil {
+			a.log.Err(err).Msg("Cannot delete the keys of the linked device")
+			return userError("disconnect_failed")
 		}
 		b.dropAccount(a, true)
 		b.setSession(w, "", -time.Second)
@@ -544,7 +530,7 @@ func (b *Bridge) routes() http.Handler {
 		reply(w, map[string]any{"code": code, "secret": secret, "url": b.cfg.BaseURL.Host, "expires": int(pairingLife.Seconds())})
 		return nil
 	}))
-	m.HandleFunc("GET /api/pair", b.open(1000, func(w http.ResponseWriter, r *http.Request) error {
+	m.HandleFunc("GET /api/pair", b.free(func(w http.ResponseWriter, r *http.Request) error {
 		token, known := b.pairs.poll(bearer(r))
 		if !known {
 			return errNotFound
@@ -552,7 +538,7 @@ func (b *Bridge) routes() http.Handler {
 		reply(w, map[string]string{"token": token})
 		return nil
 	}))
-	m.HandleFunc("POST /api/claim", b.open(10, func(w http.ResponseWriter, r *http.Request) error {
+	m.HandleFunc("POST /api/claim", b.free(func(w http.ResponseWriter, r *http.Request) error {
 		in, err := body[struct{ Code, Name string }](r)
 		if err != nil {
 			return err
@@ -571,14 +557,14 @@ func (b *Bridge) routes() http.Handler {
 	// Watch and phone
 	m.HandleFunc("GET /api/open", b.device(b.apiOpen))
 	m.HandleFunc("GET /api/chats", b.device(func(w http.ResponseWriter, r *http.Request, a *Account) error {
-		chats, err := a.chats(r.Context(), 20)
+		chats, err := a.chatList(20)
 		if err == nil {
 			reply(w, map[string]any{"chats": watchChats(r, chats)})
 		}
 		return err
 	}))
 	m.HandleFunc("GET /api/find", b.device(func(w http.ResponseWriter, r *http.Request, a *Account) error {
-		found, err := a.find(r.Context(), shorten(r.URL.Query().Get("q"), 100))
+		found, err := a.find(shorten(r.URL.Query().Get("q"), 100))
 		if err != nil {
 			return err
 		}
@@ -597,7 +583,7 @@ func (b *Bridge) routes() http.Handler {
 		if err != nil {
 			return err
 		}
-		v, err := a.chatView(r.Context(), handle, room)
+		v, err := a.chatView(handle, room)
 		if err == nil {
 			reply(w, v.forWatch(r))
 		}
@@ -614,7 +600,7 @@ func (b *Bridge) routes() http.Handler {
 		if err != nil {
 			return errNotFound
 		}
-		first, err := a.original(r.Context(), room, msg)
+		first, err := a.original(room, msg)
 		if err == nil {
 			reply(w, first.forWatch(r))
 		}
@@ -634,17 +620,14 @@ func (b *Bridge) routes() http.Handler {
 		if err != nil {
 			return err
 		}
-		if _, ok := person(room); !ok {
-			in, e := body[struct{ Msg int64 }](r)
-			if e != nil {
-				return e
-			}
-			// The Pebble app may hang up as soon as the watch app closes. The homeserver has to know anyway.
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 25*time.Second)
-			defer cancel()
-			err = a.markRead(ctx, room, in.Msg)
+		in, err := body[struct{ Msg int64 }](r)
+		if err != nil {
+			return err
 		}
-		if err == nil {
+		// The Pebble app may hang up as soon as the watch app closes. Signal has to know anyway.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 25*time.Second)
+		defer cancel()
+		if err = a.markRead(ctx, room, in.Msg); err == nil {
 			reply(w, map[string]bool{"ok": true})
 		}
 		return err
@@ -679,13 +662,7 @@ func (b *Bridge) routes() http.Handler {
 	})
 }
 
-func oauthState(target string) string {
-	_, after, _ := strings.Cut(target, "state=")
-	state, _, _ := strings.Cut(after, "&")
-	return state
-}
-
-func (b *Bridge) startSession(w http.ResponseWriter, user id.UserID, name string) error {
+func (b *Bridge) startSession(w http.ResponseWriter, user UserID, name string) error {
 	token, err := b.store.addDevice(user, "web", name)
 	if err == nil {
 		b.setSession(w, token, webSessionLife)
@@ -693,46 +670,19 @@ func (b *Bridge) startSession(w http.ResponseWriter, user id.UserID, name string
 	return err
 }
 
-func (b *Bridge) finishRedirect(w http.ResponseWriter, r *http.Request) error {
-	q := r.URL.Query()
-	state := q.Get("state")
-	c, err := r.Cookie("signin")
-	if err != nil || state == "" || c.Value != hashToken(state) {
-		return userError("login_expired")
-	}
-	f, ok := b.flows.take(state)
-	if !ok {
-		return userError("login_expired")
-	}
-	if q.Get("error") != "" {
-		return userError("login_cancelled")
-	}
-	if f.SSO {
-		err = b.signInWith(r.Context(), id.UserID(f.User), f.Lang, &mautrix.ReqLogin{Type: mautrix.AuthTypeToken, Token: q.Get("loginToken")})
-	} else {
-		err = b.finishOAuth(r.Context(), f, q.Get("code"))
-	}
-	if err != nil {
-		return err
-	}
-	return b.startSession(w, id.UserID(f.User), "")
-}
-
 // --- web page ---
 
-func (b *Bridge) webMe(w http.ResponseWriter, _ *http.Request, _ *Device, a *Account) error {
+func (b *Bridge) webMe(w http.ResponseWriter, _ *http.Request, d *Device, a *Account) error {
 	devices, err := b.store.devices(a.User)
 	if err != nil {
 		return err
 	}
-	status := a.cli.SyncStatus.Load()
 	push := b.push.list(a.User)
 	if push == nil {
 		push = []pushStatus{}
 	}
 	reply(w, map[string]any{
-		"user": a.User, "verified": a.cli.VerificationState.IsVerified, "backup": a.hasBackup(), "has_recovery": a.cli.VerificationState.HasSSSS,
-		"checked": a.cli.VerificationState.StateChecked, "sync": status, "devices": devices, "push": push,
+		"user": a.signalName(), "connected": b.signal.up(), "devices": devices, "push": push, "sessions": b.store.otherSessions(a.User, d.ID),
 		"plugin": b.hub.pluginActive(a.User), "files": b.downloads(), "settings": b.store.settings(a.User), "vapid": b.push.public,
 	})
 	return nil
@@ -786,7 +736,7 @@ func (b *Bridge) webTest(w http.ResponseWriter, _ *http.Request, _ *Device, a *A
 		return userError("slow_down")
 	}
 	s := b.store.settings(a.User)
-	in := &Incoming{Chat: testChat, ChatName: "Wristrix", DM: true, Sender: "Wristrix", Text: "This is a test. Reply if you like, nobody will get it.",
+	in := &Incoming{Chat: testChat, ChatName: "Signal Pebble", DM: true, Sender: "Signal Pebble", Text: "This is a test. Reply if you like, nobody will get it.",
 		At: now(), Popup: s.Popups, Quick: s.Quick, Reactions: s.Reactions}
 	if s.Lang == "de" {
 		in.Text = "Das ist ein Test. Antworte ruhig, es geht an niemanden."
@@ -842,27 +792,44 @@ func testView(in *Incoming) *ChatView {
 		Messages: []Message{{ID: 1, Sender: in.Sender, Text: in.Text, At: in.At}}}
 }
 
-func (a *Account) chatView(ctx context.Context, handle int64, roomID id.RoomID) (*ChatView, error) {
+func (a *Account) chatView(handle int64, chat ChatID) (*ChatView, error) {
+	info, err := a.chats.info(chat)
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := a.messages(chat, 20)
+	if err != nil {
+		return nil, err
+	}
 	s := a.b.store.settings(a.User)
-	if user, ok := person(roomID); ok { // a new chat, nothing in it yet
-		return &ChatView{ID: handle, Name: a.nameOf(ctx, user), DM: true, Messages: []Message{}, Quick: s.Quick, Reactions: s.Reactions}, nil
-	}
-	room, err := a.cli.DB.Room.Get(a.ctx(ctx), roomID)
+	return &ChatView{ID: handle, Name: a.name(info), DM: isDM(chat), Unread: info.Unread > 0, Messages: msgs, Quick: s.Quick, Reactions: s.Reactions}, nil
+}
+
+// Choice is a chat on the web page, where people pick favourites and mute.
+type Choice struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Favourite bool   `json:"favourite"`
+	Muted     bool   `json:"muted"`
+}
+
+func (a *Account) choices() ([]Choice, error) {
+	infos, err := a.chats.recent()
 	if err != nil {
 		return nil, err
-	} else if room == nil {
-		return nil, errNotFound
 	}
-	msgs, err := a.messages(ctx, roomID, 20)
-	if err != nil {
-		return nil, err
+	out := []Choice{}
+	for _, i := range infos {
+		if i.Hidden || len(out) == 100 {
+			continue
+		}
+		handle, err := a.b.store.chatHandle(a.User, i.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Choice{handle, a.name(i), i.Favourite, i.Muted})
 	}
-	// The unread ones are the newest, and all came after the last one of one's own
-	for i, left := len(msgs)-1, room.UnreadMessages; i >= 0 && left > 0 && !msgs[i].Own; i, left = i-1, left-1 {
-		msgs[i].Unread = true
-	}
-	unread := room.UnreadMessages > 0 || room.MarkedUnread != nil && *room.MarkedUnread // by hand, in another app
-	return &ChatView{ID: handle, Name: roomName(room, s.Lang), DM: isDM(room), Unread: unread, Messages: msgs, Quick: s.Quick, Reactions: s.Reactions}, nil
+	return out, nil
 }
 
 // How long after a notification the watchapp still opens straight on that chat.
@@ -874,7 +841,6 @@ const focusFresh = 15 * time.Second
 
 // apiOpen is the first thing a watch asks: the chat to show now, if any, and the list behind it.
 func (b *Bridge) apiOpen(w http.ResponseWriter, r *http.Request, a *Account) error {
-	ctx := r.Context()
 	out := map[string]any{"lang": b.store.settings(a.User).Lang}
 	alerts, err := b.store.alertsAfter(a.User, 0, 10)
 	if err != nil {
@@ -886,19 +852,19 @@ func (b *Bridge) apiOpen(w http.ResponseWriter, r *http.Request, a *Account) err
 	}
 	for i := len(alerts) - 1; i >= 0 && now()-alerts[i].At < focusLife.Milliseconds(); i-- {
 		room, err := b.store.chatRoom(a.User, alerts[i].Chat)
-		if err != nil || a.ignored(a.ctx(ctx), room) {
+		if err != nil {
 			continue
 		}
-		if meta, err := a.cli.DB.Room.Get(a.ctx(ctx), room); err != nil || meta == nil || meta.UnreadMessages == 0 {
+		if info, err := a.chats.info(room); err != nil || info.Muted || info.Hidden || info.Unread == 0 {
 			continue // read in the meantime
 		}
-		if view, err := a.chatView(ctx, alerts[i].Chat, room); err == nil {
+		if view, err := a.chatView(alerts[i].Chat, room); err == nil {
 			view.Quiet = a.hushedAt.Load() > alerts[i].At && now()-alerts[i].At > focusFresh.Milliseconds()
 			out["focus"] = view.forWatch(r)
 			break
 		}
 	}
-	chats, err := a.chats(ctx, 20)
+	chats, err := a.chatList(20)
 	if err != nil {
 		return err
 	}
@@ -932,49 +898,29 @@ func (b *Bridge) apiSend(w http.ResponseWriter, r *http.Request, a *Account) err
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
-	if user, ok := person(room); ok {
-		if in.React != "" || strings.TrimSpace(in.Text) == "" {
-			return userError("bad_request")
-		}
-		if room, err = a.startChat(ctx, user); err != nil {
-			return sendError(a, err)
+	var about *Entry
+	if in.React != "" || in.Reply {
+		if about, err = a.chats.entry(in.Msg); err != nil {
+			return err
+		} else if about.Chat != room {
+			return errNotFound
 		}
 	}
 	if in.React != "" {
-		evt, err := a.cli.DB.Event.GetByRowID(a.ctx(ctx), database.EventRowID(in.Msg))
-		if err != nil {
-			return err
-		} else if evt == nil || evt.RoomID != room {
-			return errNotFound
-		}
-		err = a.sendOnce(ctx, in.Op, room, event.EventReaction, &event.ReactionEventContent{RelatesTo: event.RelatesTo{
-			Type: event.RelAnnotation, EventID: evt.ID, Key: variationselector.Add(in.React)}})
-		if err != nil {
+		if err = a.sendReaction(ctx, in.Op, about, in.React); err != nil {
 			return sendError(a, err)
 		}
 	} else if text := strings.TrimSpace(in.Text); text != "" {
-		content := &event.MessageEventContent{MsgType: event.MsgText, Body: shorten(text, 4000), Mentions: &event.Mentions{}}
-		if in.Reply {
-			evt, err := a.cli.DB.Event.GetByRowID(a.ctx(ctx), database.EventRowID(in.Msg))
-			if err != nil {
-				return err
-			} else if evt == nil || evt.RoomID != room {
-				return errNotFound
-			}
-			content.RelatesTo = (&event.RelatesTo{}).SetReplyTo(evt.ID)
-			if evt.Sender != a.User {
-				content.Mentions.Add(evt.Sender)
-			}
-		}
-		err = a.sendOnce(ctx, in.Op, room, event.EventMessage, content)
-		if err != nil {
+		if err = a.sendText(ctx, in.Op, room, shorten(text, 2000), about); err != nil {
 			return sendError(a, err)
 		}
 	} else {
 		return userError("bad_request")
 	}
 	go func() {
-		if err := a.markRead(context.WithoutCancel(ctx), room, 0); err != nil {
+		ctx, cancel := context.WithTimeout(a.ctx, 25*time.Second)
+		defer cancel()
+		if err := a.markRead(ctx, room, 0); err != nil {
 			a.log.Warn().Err(err).Msg("Cannot mark chat as read")
 		}
 	}()
@@ -1000,12 +946,12 @@ func (b *Bridge) apiInbox(w http.ResponseWriter, r *http.Request, a *Account) er
 	if after < 0 {
 		seq := b.store.lastSeq(a.User)
 		b.hub.notePoll(a.User, seq)
-		reply(w, map[string]any{"seq": seq, "unread": a.unread(r.Context()), "messages": []any{}})
+		reply(w, map[string]any{"seq": seq, "unread": a.unread(), "messages": []any{}})
 		return nil
 	}
 	b.hub.notePoll(a.User, after)
 	if test := b.hub.test(a.User, true); test != nil {
-		reply(w, map[string]any{"seq": after, "unread": a.unread(r.Context()), "messages": []*Incoming{test}})
+		reply(w, map[string]any{"seq": after, "unread": a.unread(), "messages": []*Incoming{test}})
 		return nil
 	}
 	live, cancel := b.hub.subscribe(a.User)
@@ -1020,18 +966,22 @@ func (b *Bridge) apiInbox(w http.ResponseWriter, r *http.Request, a *Account) er
 		msgs := []*Incoming{}
 		for _, rec := range alerts {
 			after = max(after, rec.Seq)
-			if in, err := a.incoming(a.ctx(r.Context()), rec); err == nil {
+			if in, err := a.incoming(rec); err == nil {
 				msgs = append(msgs, in)
 			}
 		}
 		if len(msgs) > 0 {
+			if b.store.deviceByToken(bearer(r)) == nil { // removed while it waited
+				w.WriteHeader(http.StatusForbidden)
+				return nil
+			}
 			// The Android app does this job better, and an open watch app shows messages itself.
 			quiet := b.hub.isOnline(a.User, "android") || (b.hub.isOnline(a.User, "watch") && b.hub.waitShown(a.User, after, 2*time.Second))
 			for _, in := range msgs {
 				in.Quiet = quiet
 				in.ChatName, in.Sender, in.Text = forWatch(in.ChatName, latin(r)), forWatch(in.Sender, latin(r)), forWatch(in.Text, latin(r))
 			}
-			reply(w, map[string]any{"seq": after, "unread": a.unread(r.Context()), "messages": msgs})
+			reply(w, map[string]any{"seq": after, "unread": a.unread(), "messages": msgs})
 			return nil
 		}
 	wait:
@@ -1042,13 +992,13 @@ func (b *Bridge) apiInbox(w http.ResponseWriter, r *http.Request, a *Account) er
 					return nil
 				}
 				if test := b.hub.test(a.User, true); test != nil {
-					reply(w, map[string]any{"seq": after, "unread": a.unread(r.Context()), "messages": []*Incoming{test}})
+					reply(w, map[string]any{"seq": after, "unread": a.unread(), "messages": []*Incoming{test}})
 					return nil
 				} else if e.Type == "message" {
 					break wait
 				}
 			case <-timeout:
-				reply(w, map[string]any{"seq": after, "unread": a.unread(r.Context()), "messages": msgs})
+				reply(w, map[string]any{"seq": after, "unread": a.unread(), "messages": msgs})
 				return nil
 			case <-r.Context().Done():
 				return nil
@@ -1077,7 +1027,7 @@ func (b *Bridge) apiLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := b.store.deviceByToken(hello.Token)
-	if d == nil || d.Kind == "web" || !b.cfg.allowed(d.User) {
+	if d == nil || d.Kind == "web" || !b.allowed(d.User) {
 		_ = c.Close(4403, "unlinked")
 		return
 	}
@@ -1121,7 +1071,7 @@ func (b *Bridge) apiLive(w http.ResponseWriter, r *http.Request) {
 	if hello.After >= 0 {
 		alerts, _ := b.store.alertsAfter(d.User, hello.After, 20)
 		for _, rec := range alerts {
-			if in, err := a.incoming(a.ctx(ctx), rec); err == nil {
+			if in, err := a.incoming(rec); err == nil {
 				if write(Live{Type: "message", Chat: rec.Chat, Message: in}) != nil {
 					return
 				}
@@ -1142,6 +1092,16 @@ func (b *Bridge) apiLive(w http.ResponseWriter, r *http.Request) {
 		case e, ok := <-live:
 			if !ok {
 				return
+			}
+			if e.Type == liveCheck {
+				if b.store.deviceByToken(hello.Token) == nil {
+					_ = c.Close(4403, "unlinked")
+					return
+				} else if b.account(d.User) != a {
+					_ = c.Close(4401, "signed_out")
+					return
+				}
+				continue
 			}
 			if e.Message != nil && e.Message.Seq != 0 {
 				if e.Message.Seq <= last {

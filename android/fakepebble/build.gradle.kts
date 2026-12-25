@@ -2,9 +2,9 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "org.wristrix.fake"
+    namespace = "org.signalpebble.fake"
     compileSdk = 37
-    defaultConfig { applicationId = "org.wristrix.fake"; minSdk = 26; targetSdk = 36 }
+    defaultConfig { applicationId = "org.signalpebble.fake"; minSdk = 26; targetSdk = 36 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 

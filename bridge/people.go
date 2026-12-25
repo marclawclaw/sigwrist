@@ -1,143 +1,12 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
-	"maunium.net/go/mautrix"
-	"maunium.net/go/mautrix/event"
-	"maunium.net/go/mautrix/id"
-	"maunium.net/go/mautrix/pushrules"
-
-	"go.mau.fi/gomuks/pkg/hicli/database"
 )
-
-// --- order of the chat list ---
-
-// The Matrix client's own order is unreliable for this: after signing in, a room whose messages it cannot
-// read is sorted by whatever happened last, such as somebody changing their picture. So look for the last
-// real message, readable or not. A room without any is as old as the oldest thing known about it.
-const roomOrderQuery = `
-	SELECT o.room_id, COALESCE(o.message, 0), COALESCE(e.timestamp, 0),
-		EXISTS (SELECT 1 FROM room_account_data d WHERE d.room_id = o.room_id AND d.user_id = $1 AND d.type = 'm.tag'
-			AND json_type(d.content, '$.tags."m.favourite"') IS NOT NULL)
-	FROM (
-		SELECT r.room_id, (
-			SELECT t.event_rowid FROM timeline t JOIN event m ON m.rowid = t.event_rowid
-			WHERE t.room_id = r.room_id AND m.state_key IS NULL AND m.redacted_by IS NULL
-				AND COALESCE(m.relation_type, '') <> 'm.replace'
-				AND COALESCE(NULLIF(m.decrypted_type, ''), m.type)
-					IN ('m.room.message', 'm.sticker', 'm.room.encrypted', 'org.matrix.msc3381.poll.start', 'm.poll.start')
-			ORDER BY t.rowid DESC LIMIT 1
-		) AS message, (SELECT t.event_rowid FROM timeline t WHERE t.room_id = r.room_id ORDER BY t.rowid LIMIT 1) AS oldest
-		FROM room r WHERE COALESCE(r.room_type, '') <> 'm.space'
-	) o LEFT JOIN event e ON e.rowid = COALESCE(o.message, o.oldest)`
-
-// muted says whether somebody muted a chat. Matrix apps do that with a rule for the one room that comes
-// before all others. "Only mentions" is another kind of rule, and such chats are not ignored.
-func (a *Account) muted(room id.RoomID) bool {
-	rules := a.cli.PushRules.Load()
-	if rules == nil {
-		return false
-	}
-	return slices.ContainsFunc(rules.Override, func(r *pushrules.PushRule) bool {
-		if !r.Enabled || r.Actions.Should().Notify || len(r.Conditions) != 1 {
-			return false
-		}
-		c := r.Conditions[0]
-		return c.Kind == pushrules.KindEventMatch && c.Key == "room_id" && c.Pattern != nil && *c.Pattern == string(room)
-	})
-}
-
-// ignored says whether a chat is muted or has low priority. Those are not in the list and don't notify,
-// but can still be found by name.
-func (a *Account) ignored(ctx context.Context, room id.RoomID) bool {
-	return a.tagged(ctx, room, event.RoomTagLowPriority) || a.muted(room)
-}
-
-// tagged says whether somebody marked a chat as favourite or as low priority.
-func (a *Account) tagged(ctx context.Context, room id.RoomID, tag event.RoomTag) (yes bool) {
-	_ = a.cli.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM room_account_data WHERE room_id = $1 AND user_id = $2 AND type = 'm.tag'
-		AND json_type(content, '$.tags."' || $3 || '"') IS NOT NULL)`, room, a.User, string(tag)).Scan(&yes)
-	return
-}
-
-type roomOrder struct {
-	Room      id.RoomID
-	Message   database.EventRowID // the last one, 0 if there is none
-	At        int64
-	Favourite bool
-}
-
-// rooms lists all chats, the latest message first.
-func (a *Account) rooms(ctx context.Context) ([]roomOrder, error) {
-	rows, err := a.cli.DB.Query(ctx, roomOrderQuery, a.User)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []roomOrder
-	latest := now()
-	for rows.Next() {
-		var r roomOrder
-		if err = rows.Scan(&r.Room, &r.Message, &r.At, &r.Favourite); err != nil {
-			return nil, err
-		}
-		r.At = min(r.At, latest) // some clocks are wrong
-		out = append(out, r)
-	}
-	slices.SortStableFunc(out, func(x, y roomOrder) int { return int(min(max(y.At-x.At, -1), 1)) })
-	return out, rows.Err()
-}
-
-// findLast looks on the server for the last message of chats near the top of the list where only other
-// events, such as joins and changed pictures, are known so far. Until then they may be too far up.
-func (a *Account) findLast() {
-	a.mu.Lock()
-	busy := a.finding
-	a.finding = true
-	a.mu.Unlock()
-	if busy {
-		return
-	}
-	defer func() {
-		a.mu.Lock()
-		a.finding = false
-		a.mu.Unlock()
-	}()
-	ctx := a.ctx(context.Background())
-	tries := map[id.RoomID]int{}
-	for range 200 {
-		order, err := a.rooms(ctx)
-		if err != nil {
-			return
-		}
-		next := slices.IndexFunc(order[:min(len(order), 40)], func(o roomOrder) bool {
-			r, err := a.cli.DB.Room.Get(ctx, o.Room)
-			return err == nil && r != nil && o.Message == 0 && tries[o.Room] < 5 && r.PrevBatch != database.PrevBatchPaginationComplete
-		})
-		if next < 0 {
-			break
-		}
-		room := order[next].Room
-		if tries[room]++; !a.fetchOlder(ctx, room) {
-			tries[room] = 5
-		}
-	}
-	if len(tries) > 0 { // the order has changed
-		for room := range tries {
-			if handle, err := a.b.store.chatHandle(a.User, room); err == nil {
-				a.b.hub.publish(a.User, Live{Type: "chat", Chat: handle})
-			}
-			break
-		}
-	}
-}
 
 // --- finding somebody by their spoken name ---
 
@@ -264,67 +133,69 @@ func spoken(q string) []string {
 const maxFound = 8
 
 // find looks for chats and people whose name sounds like what was said, the best first.
-func (a *Account) find(ctx context.Context, query string) ([]Found, error) {
-	ctx = a.ctx(ctx)
+func (a *Account) find(query string) ([]Found, error) {
 	said := spoken(query)
 	if len(said) == 0 {
 		return []Found{}, nil
 	}
 	lang := a.b.store.settings(a.User).Lang
-	order, err := a.rooms(ctx)
+	infos, err := a.chats.infos(`WHERE c.hidden = 0`)
+	if err != nil {
+		return nil, err
+	}
+	people, err := a.chats.people()
 	if err != nil {
 		return nil, err
 	}
 	type hit struct {
 		Found
-		key id.RoomID
+		key ChatID
 	}
 	var hits []hit
-	known := map[id.UserID]bool{a.User: true}
-	for _, o := range order {
-		r, err := a.cli.DB.Room.Get(ctx, o.Room)
+	add := func(chat ChatID, name, detail string) error {
+		score := nameScore(said, name)
+		if score < 0.6 {
+			return nil
+		}
+		last, err := a.chats.last(chat, 1)
 		if err != nil {
+			return err
+		}
+		h := hit{Found{Name: name, Detail: detail, DM: isDM(chat), score: score}, chat}
+		if len(last) > 0 {
+			h.at = last[0].Came
+		}
+		hits = append(hits, h)
+		return nil
+	}
+	hidden := map[ChatID]bool{}
+	if all, err := a.chats.infos(`WHERE c.hidden = 1`); err == nil {
+		for _, i := range all {
+			hidden[i.ID] = true
+		}
+	}
+	for _, i := range infos {
+		if isDM(i.ID) {
+			continue // below, with the others
+		}
+		if err = add(i.ID, a.name(i), word(lang, "group")); err != nil {
 			return nil, err
 		}
-		if r == nil || replaced(r) {
+	}
+	for _, p := range people {
+		chat, name, detail := personChat(p.ID), p.Name, p.Number
+		if hidden[chat] {
 			continue
 		}
-		name := roomName(r, lang)
-		score, detail := nameScore(said, name), word(lang, "group")
-		if isDM(r) {
-			known[*r.DMUserID] = true
-			detail = string(*r.DMUserID)
-			score = max(score, nameScore(said, a.displayName(ctx, r.ID, *r.DMUserID)), nameScore(said, r.DMUserID.Localpart()))
+		if p.ID == string(a.User) {
+			name = word(lang, "self")
 		}
-		if score >= 0.6 {
-			hits = append(hits, hit{Found{Name: name, Detail: detail, DM: isDM(r), score: score, at: o.At}, r.ID})
+		if detail == "" {
+			detail = word(lang, "person")
 		}
-	}
-	// People without a chat of their own yet, as far as they are known from groups
-	rows, err := a.cli.DB.Query(ctx, `SELECT c.state_key, MAX(COALESCE(json_extract(e.content, '$.displayname'), '')) FROM current_state c
-		JOIN event e ON e.rowid = c.event_rowid WHERE c.event_type = 'm.room.member' AND c.membership = 'join' GROUP BY c.state_key`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var user id.UserID
-		var name string
-		if err = rows.Scan(&user, &name); err != nil {
+		if err = add(chat, name, detail); err != nil {
 			return nil, err
 		}
-		if known[user] {
-			continue
-		}
-		if name = strings.TrimSpace(name); name == "" {
-			name = user.Localpart()
-		}
-		if score := max(nameScore(said, name), nameScore(said, user.Localpart())); score >= 0.6 {
-			hits = append(hits, hit{Found{Name: name, Detail: word(lang, "new") + " · " + string(user), DM: true, score: score}, id.RoomID(user)})
-		}
-	}
-	if err = rows.Err(); err != nil {
-		return nil, err
 	}
 	slices.SortStableFunc(hits, func(x, y hit) int {
 		if d := x.score - y.score; d > 0.05 || d < -0.05 {
@@ -349,85 +220,3 @@ func (a *Account) find(ctx context.Context, query string) ([]Found, error) {
 	}
 	return out, nil
 }
-
-// --- starting a new chat ---
-
-// A chat that does not exist yet goes by the person's user ID in place of a room ID.
-func person(room id.RoomID) (id.UserID, bool) {
-	return id.UserID(room), strings.HasPrefix(string(room), "@")
-}
-
-// directRoom finds the most recent chat with a person, or returns "".
-func (a *Account) directRoom(ctx context.Context, user id.UserID) (id.RoomID, error) {
-	order, err := a.rooms(ctx)
-	if err != nil {
-		return "", err
-	}
-	for _, o := range order {
-		if r, err := a.cli.DB.Room.Get(ctx, o.Room); err != nil {
-			return "", err
-		} else if r != nil && r.DMUserID != nil && *r.DMUserID == user && !replaced(r) {
-			return r.ID, nil
-		}
-	}
-	return "", nil
-}
-
-// startChat returns the chat with a person and creates it if there is none. It only returns once the new
-// room has arrived with its encryption, because a message sent earlier would go out unencrypted.
-func (a *Account) startChat(ctx context.Context, user id.UserID) (id.RoomID, error) {
-	defer a.b.locks.lock(string(a.User) + "/new/" + string(user))()
-	ctx = a.ctx(ctx)
-	if room, err := a.directRoom(ctx, user); err != nil || room != "" {
-		return room, err
-	}
-	created := "new/" + string(a.User) + "/" + string(user) // survives a timeout, so that trying again makes no second room
-	var pending struct {
-		Room      id.RoomID
-		Encrypted bool
-	}
-	if json.Unmarshal([]byte(a.b.store.getKV(created)), &pending) != nil || pending.Room == "" {
-		pending.Encrypted = true
-		keys, err := a.cli.Client.QueryKeys(ctx, &mautrix.ReqQueryKeys{DeviceKeys: mautrix.DeviceKeysRequest{user: {}}})
-		if err == nil && len(keys.Failures) == 0 && len(keys.DeviceKeys[user]) == 0 {
-			pending.Encrypted = false // an account without encryption, often a bot
-		}
-		req := &mautrix.ReqCreateRoom{Preset: "trusted_private_chat", IsDirect: true, Invite: []id.UserID{user}}
-		if pending.Encrypted {
-			req.InitialState = []*event.Event{{Type: event.StateEncryption, Content: event.Content{
-				Parsed: &event.EncryptionEventContent{Algorithm: id.AlgorithmMegolmV1}}}}
-		}
-		resp, err := a.cli.Client.CreateRoom(ctx, req)
-		if err != nil {
-			return "", err
-		}
-		pending.Room = resp.RoomID
-		raw, _ := json.Marshal(pending)
-		if err = a.b.store.setKV(created, string(raw)); err != nil {
-			return "", err
-		}
-	}
-	if err := a.cli.ConvertToDM(ctx, pending.Room, user); err != nil {
-		a.log.Debug().Err(err).Msg("Not marked as direct chat")
-	}
-	for {
-		r, err := a.cli.DB.Room.Get(ctx, pending.Room)
-		if err != nil {
-			return "", err
-		}
-		if r != nil && (r.EncryptionEvent != nil || !pending.Encrypted) && isDM(r) {
-			// The watch knows this chat by its number, so the number moves on to the room
-			if err = a.b.store.moveHandle(a.User, id.RoomID(user), pending.Room); err != nil {
-				return "", err
-			}
-			return pending.Room, a.b.store.setKV(created, "")
-		}
-		select {
-		case <-ctx.Done():
-			return "", errPending
-		case <-time.After(200 * time.Millisecond):
-		}
-	}
-}
-
-func replaced(r *database.Room) bool { return r.Tombstone != nil && r.Tombstone.ReplacementRoom != "" }

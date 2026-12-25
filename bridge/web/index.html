@@ -3,108 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f6b5c">
+<meta name="theme-color" content="#5a2d82">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Wristrix">
-<title>Wristrix</title>
+<meta name="apple-mobile-web-app-title" content="Signal Pebble">
+<title>Signal Pebble</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><img src="/icon-192.png" alt="" width="40" height="40"><h1>Wristrix</h1></header>
+<header><img src="/icon-192.png" alt="" width="44" height="44"><h1>Signal Pebble</h1></header>
 <main>
 <p id="notice" role="status" hidden></p>
 
-<section id="signin" hidden>
-	<h2 data-t="signin"></h2>
-	<form id="user-form">
-		<label for="user" data-t="matrix_id"></label>
-		<input id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="@anna:example.org" required>
-		<button data-t="continue"></button>
-	</form>
-	<form id="password-form" hidden>
+<div id="welcome" hidden>
+	<section>
 		<label for="password" data-t="password"></label>
-		<input id="password" type="password" autocomplete="current-password" required>
-		<button data-t="signin"></button>
-	</form>
-	<button id="redirect" class="second" hidden data-t="signin_server"></button>
-	<p class="hint" data-t="signin_hint"></p>
-</section>
-
-<section id="verify" hidden>
-	<h2 data-t="verify"></h2>
-	<div id="check-idle">
-		<p data-t="check_text"></p>
-		<button id="check-start" data-t="check_start"></button>
-		<details id="with-key">
-			<summary data-t="use_key"></summary>
-			<form id="verify-form">
-				<label for="key" data-t="recovery_key"></label>
-				<textarea id="key" rows="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></textarea>
-				<button data-t="continue"></button>
-			</form>
-			<p class="hint" data-t="verify_hint"></p>
-		</details>
-	</div>
-	<div id="check-now" aria-live="polite" hidden>
-		<p id="check-say"></p>
-		<img id="check-qr" alt="" hidden>
-		<ol id="check-emoji" hidden></ol>
-		<p id="check-numbers" hidden></p>
-		<button id="check-yes" hidden></button>
-		<button id="check-compare" class="second" data-t="check_compare" hidden></button>
-		<button id="check-no" class="second"></button>
-	</div>
-</section>
+		<input id="password" type="password" autocomplete="current-password">
+		<p class="hint" data-t="password_text"></p>
+	</section>
+	<section>
+		<h2 data-t="link_title"></h2>
+		<p data-t="link_text"></p>
+		<button id="link-start" data-t="link_start"></button>
+		<div id="link-now" hidden>
+			<img id="qr" alt="" width="240" height="240">
+			<ol><li data-t="link_step1"></li><li data-t="link_step2"></li><li data-t="link_step3"></li></ol>
+			<p class="hint" data-t="link_wait" role="status"></p>
+		</div>
+		<p class="hint" data-t="link_screen"></p>
+	</section>
+	<section>
+		<h2 data-t="again_title"></h2>
+		<p data-t="again_text"></p>
+		<form id="number-form">
+			<label for="number" data-t="number"></label>
+			<input id="number" type="tel" autocomplete="tel" placeholder="+44 7700 900123" required>
+			<button class="second" data-t="send_code"></button>
+		</form>
+		<form id="code-form" hidden>
+			<label for="signin-code" data-t="signin_code"></label>
+			<input id="signin-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="0000 0000" required>
+			<button data-t="sign_in"></button>
+		</form>
+	</section>
+</div>
 
 <div id="home" hidden>
 	<section>
 		<h2 data-t="watch"></h2>
-		<ul id="watches" class="devices"></ul>
-		<p id="get-watch" data-t="get_watch"></p>
-		<a id="pbw" class="button second" href="/get/wristrix.pbw" data-t="get_watch_button" hidden></a>
-		<p id="store" class="hint" hidden><a href="https://apps.repebble.com/4ae79cecf1f54e4fb0d83558" target="_blank" rel="noopener" data-t="get_watch_store"></a> <span id="store-address"></span></p>
+		<ul id="watches" class="rows"></ul>
 		<p id="in-app" data-t="in_app" hidden></p>
-		<form id="link-form">
-			<label for="code" data-t="code"></label>
-			<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" required>
-			<button data-t="connect_watch"></button>
-		</form>
+		<div id="add-watch">
+			<p data-t="watch_text"></p>
+			<a id="pbw" class="button second" href="/get/signal-pebble.pbw" data-t="watch_get" hidden></a>
+			<form id="watch-form">
+				<label for="code" data-t="watch_code"></label>
+				<input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" required>
+				<button data-t="watch_connect"></button>
+			</form>
+		</div>
+		<button id="test" class="second" data-t="test"></button>
 	</section>
 	<section>
 		<h2 data-t="phone"></h2>
-		<ul id="phones" class="devices"></ul>
+		<ul id="phones" class="rows"></ul>
 		<div id="android" hidden>
 			<p data-t="android_text"></p>
-			<a id="apk" class="button second" href="/get/wristrix.apk" data-t="android_get" hidden></a>
+			<a id="apk" class="button second" href="/get/signal-pebble.apk" data-t="android_get" hidden></a>
 			<button id="connect-phone" data-t="android_connect"></button>
 			<button id="in-browser" class="second" data-t="in_browser" hidden></button>
 		</div>
-		<div id="webpush" hidden>
-			<p id="iphone" data-t="iphone_text" hidden></p>
-			<details id="push-more">
-				<summary data-t="push_more"></summary>
-				<p id="push-text"></p>
-				<button id="push-on" class="second" data-t="push_on" hidden></button>
-				<button id="push-off" data-t="push_off" hidden></button>
-			</details>
-		</div>
+		<p id="elsewhere" data-t="elsewhere" hidden></p>
+		<details id="push" hidden>
+			<summary data-t="push"></summary>
+			<p id="push-text"></p>
+			<button id="push-on" class="second" data-t="push_on" hidden></button>
+			<button id="push-off" class="second" data-t="push_off" hidden></button>
+		</details>
 	</section>
 	<section>
-		<h2 data-t="test"></h2>
-		<p data-t="test_text"></p>
-		<button id="test" data-t="test_button"></button>
+		<h2 data-t="chats"></h2>
+		<p class="hint" data-t="chats_text"></p>
+		<ul id="chats" class="rows"></ul>
 	</section>
 	<section>
 		<h2 data-t="settings"></h2>
 		<form id="settings-form">
-			<label class="check"><input type="checkbox" id="favourites"> <span data-t="favourites"></span></label>
 			<label class="check"><input type="checkbox" id="popups"> <span data-t="popups"></span></label>
+			<label class="check"><input type="checkbox" id="favourites"> <span data-t="favourites"></span></label>
 			<label for="groups" data-t="groups"></label>
-			<select id="groups"><option value="all" data-t="groups_all"></option><option value="pause" data-t="groups_pause"></option><option value="mentions" data-t="groups_mentions"></option></select>
-			<p class="hint" data-t="groups_hint"></p>
+			<select id="groups"><option value="pause" data-t="groups_pause"></option><option value="all" data-t="groups_all"></option><option value="mentions" data-t="groups_mentions"></option></select>
 			<label class="check"><input type="checkbox" id="favourite-alerts"> <span data-t="favourite_alerts"></span></label>
 			<label for="quick" data-t="quick"></label>
 			<textarea id="quick" rows="6"></textarea>
@@ -117,19 +107,20 @@
 	</section>
 	<section>
 		<h2 data-t="account"></h2>
-		<p><span id="who"></span><br><span id="sync" class="hint"></span></p>
-		<div id="older" hidden><p class="hint" data-t="older"></p></div>
+		<p><strong id="who"></strong><br><span id="state" class="hint"></span></p>
+		<p class="hint" data-t="trust"></p>
 		<button id="logout" class="second" data-t="logout"></button>
+		<button id="logout-others" class="second" data-t="logout_others" hidden></button>
 		<button id="disconnect" class="danger" data-t="disconnect"></button>
-		<div id="disconnect-sure" role="alert" hidden>
+		<div id="sure" role="alert" hidden>
 			<p data-t="disconnect_sure"></p>
 			<button id="disconnect-yes" class="danger" data-t="disconnect_yes"></button>
 			<button id="disconnect-no" class="second" data-t="cancel"></button>
 		</div>
-		<p class="hint" data-t="trust"></p>
 	</section>
 </div>
 </main>
+<footer><span data-t="unofficial"></span> <a href="https://github.com/marclawclaw/signal-pebble" data-t="source"></a></footer>
 <script src="/app.js"></script>
 </body>
 </html>

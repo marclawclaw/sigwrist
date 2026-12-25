@@ -16,19 +16,19 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
-  REPO: ghcr.io/gymnae/wristrix
+  REPO: ghcr.io/marclawclaw/signal-pebble
 
 jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: bridge/go.mod
           cache-dependency-path: bridge/go.sum
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Watch app, phone side
@@ -37,17 +37,15 @@ jobs:
         working-directory: bridge
         run: |
           test -z "$(gofmt -l .)"
-          go vet -tags "goolm sqlite_fts5" .
-          go test -tags "goolm sqlite_fts5" .
-      - name: Bridge with real homeservers
-        run: test/run.sh all
+          go vet .
+          go test .
 
   apps:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: The tag has to match the version
         if: startsWith(github.ref, 'refs/tags/v')
         run: test "$GITHUB_REF_NAME" = "v$(jq -r .version watch/package.json)"
@@ -63,12 +61,12 @@ jobs:
           printf %s "$KEYSTORE" | base64 -d >android/signing/release.p12
           printf %s "$PASSWORD" >android/signing/password
       - run: ./build.sh apps
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apps
           path: |
-            dist/wristrix.pbw
-            dist/wristrix.apk
+            dist/signal-pebble.pbw
+            dist/signal-pebble.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -85,16 +83,16 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: apps
           path: dist
-      - run: docker build -t wristrix .
+      - run: docker build -t signal-pebble .
       - name: Does it start?
         run: |
-          docker run -d --name bridge --read-only --tmpfs /tmp --cap-drop ALL -v /app/data -e BASE_URL=https://pebble.example.org \
-            -e ALLOWED_HOMESERVERS=example.org -e "MASTER_KEY=$(openssl rand -base64 32)" wristrix
+          docker run -d --name bridge --read-only --tmpfs /tmp:exec --cap-drop ALL -v /app/data -e BASE_URL=https://pebble.example.org \
+            -e ALLOWED_ACCOUNTS=+15550100 -e SETUP_PASSWORD=only-for-this-test -e "MASTER_KEY=$(openssl rand -base64 32)" signal-pebble
           for _ in $(seq 20); do docker exec bridge /app/bridge healthcheck && exit; sleep 1; done
           docker logs bridge; exit 1
       - name: Publish
@@ -104,7 +102,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag wristrix "$REPO:${GITHUB_REF_NAME#v}-$ARCH"
+          docker tag signal-pebble "$REPO:${GITHUB_REF_NAME#v}-$ARCH"
           docker push -q "$REPO:${GITHUB_REF_NAME#v}-$ARCH"
 
   release:
@@ -116,7 +114,7 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: apps
       - name: One image for both kinds of server
@@ -130,5 +128,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" wristrix.apk wristrix.pbw --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Wristrix ${GITHUB_REF_NAME#v}" \
-            --notes "Image: \`$REPO:${GITHUB_REF_NAME#v}\`. It brings the watch app and the Android app along: install both from your bridge's web page. \`wristrix.pbw\` is for the appstore, it asks for the address of your bridge."
+          gh release create "$GITHUB_REF_NAME" signal-pebble.apk signal-pebble.pbw --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Signal Pebble ${GITHUB_REF_NAME#v}" \
+            --notes "Image: \`$REPO:${GITHUB_REF_NAME#v}\`. It brings the watch app and the Android app along: install both from your bridge's web page. \`signal-pebble.pbw\` is for the appstore, it asks for the address of your bridge."
