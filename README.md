@@ -35,7 +35,10 @@ More in [Privacy](PRIVACY.md).
 
 ## Run the bridge
 
-There are no finished downloads yet, so you build it yourself. You need Docker.
+There are no finished downloads yet, so you build it yourself. You need Docker, on an Intel or AMD computer:
+the tools for the watch and Android apps aren't made for ARM. The image itself also runs on 64-bit ARM, such as a Raspberry Pi.
+To build it there, copy the two apps from `dist/` over and run `docker build -t signal-pebble .`. That compiles Signal's library,
+which takes long and needs a lot of memory.
 
 ```sh
 ./build.sh                                   # both apps and the image "signal-pebble"
