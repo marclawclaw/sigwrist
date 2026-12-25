@@ -10,8 +10,8 @@ var WAIT = 10;
 var REPLY_LIKELY_MS = 60000;
 
 var TEXT = {
-  en: { reply: 'Reply', sent: 'Sent', failed: 'Not sent', unread: 'Signal' },
-  de: { reply: 'Antworten', sent: 'Gesendet', failed: 'Nicht gesendet', unread: 'Signal' }
+  en: { reply: 'Reply', sent: 'Sent', failed: 'Not sent', waiting: 'Still sending. Check the chat before you try again.', unread: 'Signal' },
+  de: { reply: 'Antworten', sent: 'Gesendet', failed: 'Nicht gesendet', waiting: 'Sendet noch. Sieh im Chat nach, bevor du es noch einmal versuchst.', unread: 'Signal' }
 };
 
 // The same as in core.js: http only in the same home network
@@ -98,12 +98,14 @@ async function onAction(request, respond) {
   if (request.action === 'reply') body.text = a.text;
   else if (request.action === 'react') { body.react = a.emoji; body.msg = Number(a.msg); }
   else return respond.error('INVALID_REQUEST');
+  // Trying again under the same number asks how it went, it doesn't send twice
   for (var attempt = 0; ; attempt++) {
     try {
       await api('POST', 'chats/' + encodeURIComponent(a.chat) + '/send', body);
       return respond.ok({ text: text().sent, refreshed: ['messages/signal'] });
     } catch (e) {
-      if (attempt === 1) return respond.error('UNKNOWN', text().failed);
+      var waiting = e.message === 'HTTP 504';
+      if (attempt >= (waiting ? 3 : 1)) return respond.error('UNKNOWN', waiting ? text().waiting : text().failed);
     }
   }
 }

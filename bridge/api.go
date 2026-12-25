@@ -896,8 +896,6 @@ func (b *Bridge) apiSend(w http.ResponseWriter, r *http.Request, a *Account) err
 	if len(in.Op) < 8 || len(in.Op) > 64 {
 		return userError("bad_request")
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
-	defer cancel()
 	var about *Entry
 	if in.React != "" || in.Reply {
 		if about, err = a.chats.entry(in.Msg); err != nil {
@@ -907,32 +905,24 @@ func (b *Bridge) apiSend(w http.ResponseWriter, r *http.Request, a *Account) err
 		}
 	}
 	if in.React != "" {
-		if err = a.sendReaction(ctx, in.Op, about, in.React); err != nil {
-			return sendError(a, err)
+		if err = a.sendReaction(r.Context(), in.Op, about, in.React); err != nil {
+			return sendError(err)
 		}
 	} else if text := strings.TrimSpace(in.Text); text != "" {
-		if err = a.sendText(ctx, in.Op, room, shorten(text, 2000), about); err != nil {
-			return sendError(a, err)
+		if err = a.sendText(r.Context(), in.Op, room, shorten(text, 2000), about); err != nil {
+			return sendError(err)
 		}
 	} else {
 		return userError("bad_request")
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 25*time.Second)
-		defer cancel()
-		if err := a.markRead(ctx, room, 0); err != nil {
-			a.log.Warn().Err(err).Msg("Cannot mark chat as read")
-		}
-	}()
 	reply(w, map[string]bool{"ok": true})
 	return nil
 }
 
-func sendError(a *Account, err error) error {
+func sendError(err error) error {
 	if errors.Is(err, errPending) {
 		return err
 	}
-	a.log.Warn().Err(err).Msg("Cannot send")
 	return userError("send_failed")
 }
 

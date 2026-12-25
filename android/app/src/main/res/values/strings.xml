@@ -23,4 +23,5 @@
     <string name="service_text">Passing messages to your watch</string>
     <string name="reply">Reply</string>
     <string name="not_sent">Not sent: %1$s</string>
+    <string name="maybe_sent">Still sending. Check the chat before you send it again: %1$s</string>
 </resources>

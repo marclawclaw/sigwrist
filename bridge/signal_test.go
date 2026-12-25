@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -113,5 +116,22 @@ func TestRealSignalCLI(t *testing.T) {
 	var accounts []any
 	if err := s.call(soon(t, 30*time.Second), "listAccounts", nil, &accounts); err != nil || len(accounts) != 0 {
 		t.Fatal(err, accounts)
+	}
+}
+
+func TestSlowAnswerIsLogged(t *testing.T) {
+	var log bytes.Buffer
+	s := newSignalCLI("", "", zerolog.New(&log), nil)
+	s.slow = 10 * time.Millisecond
+	in, out := io.Pipe()
+	defer in.Close()
+	s.in = out
+	go func() { _, _ = bufio.NewReader(in).ReadString('\n') }()
+	go func() { time.Sleep(50 * time.Millisecond); s.handle([]byte(`{"id":"1","result":{}}`)) }()
+	if err := s.call(soon(t, 5*time.Second), "send", map[string]any{"message": "private"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if l := log.String(); !strings.Contains(l, "has not answered yet") || !strings.Contains(l, "at last") || !strings.Contains(l, `"send"`) || strings.Contains(l, "private") {
+		t.Fatal(l)
 	}
 }

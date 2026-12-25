@@ -27,8 +27,8 @@ class ReplyReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val notifier = Notifier(context)
-                val sent = withTimeoutOrNull(9000) { Link(context).send(chat, body) } ?: false // receivers get ten seconds
-                if (sent) notifier.dismiss(chat) else notifier.failed(chat, text)
+                val sent = withTimeoutOrNull(9000) { Link(context).send(chat, body) } ?: Sent.UNKNOWN // receivers get ten seconds
+                if (sent == Sent.YES) notifier.dismiss(chat) else notifier.failed(chat, text, unknown = sent == Sent.UNKNOWN)
             } finally {
                 pending.finish()
             }

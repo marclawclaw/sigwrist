@@ -52,6 +52,7 @@ type fakeSignal struct {
 	accounts []map[string]any
 	scan     chan map[string]any // what a phone that scans the code links
 	fail     map[string]error
+	hold     chan struct{} // while set, sending waits for it
 	receive  func(string, json.RawMessage)
 }
 
@@ -60,10 +61,17 @@ func (f *fakeSignal) up() bool { return true }
 func (f *fakeSignal) call(ctx context.Context, method string, params map[string]any, out any) error {
 	f.mu.Lock()
 	f.calls = append(f.calls, sentCall{method, params})
-	err, accounts := f.fail[method], slices.Clone(f.accounts)
+	err, accounts, hold := f.fail[method], slices.Clone(f.accounts), f.hold
 	f.mu.Unlock()
 	if err != nil {
 		return err
+	}
+	if hold != nil && method == "send" {
+		select {
+		case <-hold:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	var res any = map[string]any{}
 	switch method {
@@ -902,5 +910,57 @@ func TestDownload(t *testing.T) {
 	}
 	if string(get("signal-pebble.apk")) != "apk" {
 		t.Fatal("wrong file")
+	}
+}
+
+func TestSlowSendGoesOn(t *testing.T) {
+	t.Parallel()
+	w, watch := linked(t)
+	w.patience = 50 * time.Millisecond
+	w.says(ben, now(), `"message":"Hi"`)
+	id := watch.chats()[0].ID
+	path := fmt.Sprintf("/api/chats/%d/send", id)
+	w.signal.mu.Lock()
+	w.signal.hold = make(chan struct{})
+	w.signal.mu.Unlock()
+	in := map[string]any{"op": "watch-0001", "text": "Yes"}
+	// The phone hangs up, and asks again twice
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	req := must(http.NewRequestWithContext(ctx, "POST", w.url+path, bytes.NewReader(must(json.Marshal(in)))))
+	req.Header.Set("Authorization", "Bearer "+watch.token)
+	if res, err := http.DefaultClient.Do(req); err == nil {
+		res.Body.Close()
+		t.Fatal("did not wait")
+	}
+	for range 2 {
+		if code, _ := watch.do("POST", path, in, nil); code != 504 {
+			t.Fatal(code)
+		}
+	}
+	close(w.signal.hold)
+	watch.ok("POST", path, in, nil)
+	if n := len(w.signal.did("send")); n != 1 {
+		t.Fatal("sent", n, "times")
+	}
+	if m := watch.view(id).Messages; len(m) != 2 || m[1].Text != "Yes" {
+		t.Fatalf("%+v", m)
+	}
+	until(t, "the chat to be read", func() bool { return len(w.signal.did("sendReceipt")) == 1 })
+}
+
+func TestSecretFromFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "password")
+	_ = os.WriteFile(file, []byte("0123456789abcdef\n"), 0o600)
+	for k, v := range map[string]string{"BASE_URL": "https://x.org", "ALLOWED_ACCOUNTS": anna, "SETUP_PASSWORD_FILE": file,
+		"MASTER_KEY": base64.StdEncoding.EncodeToString(make([]byte, 32))} {
+		t.Setenv(k, v)
+	}
+	if c, err := loadConfig(); err != nil || c.Password != "0123456789abcdef" || !c.allowed("", anna) {
+		t.Fatal(err)
+	}
+	t.Setenv("SETUP_PASSWORD_FILE", file+"x")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("no word about the missing file")
 	}
 }

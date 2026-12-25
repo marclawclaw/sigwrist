@@ -85,6 +85,16 @@ test('sends a reply again under the same number until it arrives', async () => {
   assert.deepEqual(t.sent, [{ Type: P.Type.SENT, Op: 42, Flags: 1 }]);
 });
 
+test('keeps asking while the bridge is still sending', async () => {
+  let n = 0;
+  const t = setup({ 'POST chats/7/send': () => (++n < 5 ? [504, { error: 'pending' }] : [200, { ok: true }]) }, { token: 'tok' });
+  t.core.onAppMessage({ Type: P.Cmd.SEND, Id: 7, Op: 42, Text: 'Yes' });
+  for (let i = 0; i < 5; i++) { await t.settle(); t.runTimers(); }
+  await t.settle();
+  assert.equal(n, 5);
+  assert.deepEqual(t.sent[0], { Type: P.Type.SENT, Op: 42, Flags: 1 });
+});
+
 test('says so when a reply cannot be sent', async () => {
   const t = setup({ 'POST chats/7/send': [400, { error: 'send_failed' }] }, { token: 'tok' });
   t.core.onAppMessage({ Type: P.Cmd.SEND, Id: 7, Op: 1, Text: 'Yes' });

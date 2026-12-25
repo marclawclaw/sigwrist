@@ -60,10 +60,10 @@ class Notifier(private val context: Context) {
 
     fun show(m: Incoming) = post(m.chat, message(m))
 
-    fun failed(chat: Long, text: String) = post(
+    fun failed(chat: Long, text: String, unknown: Boolean) = post(
         chat,
         NotificationCompat.Builder(context, MESSAGES).setSmallIcon(R.drawable.ic_message)
-            .setContentTitle(context.getString(R.string.not_sent, text)).setAutoCancel(true).setContentIntent(home()).build(),
+            .setContentTitle(context.getString(if (unknown) R.string.maybe_sent else R.string.not_sent, text)).setAutoCancel(true).setContentIntent(home()).build(),
     )
 
     private fun post(chat: Long, notification: Notification) {

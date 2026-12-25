@@ -3,7 +3,8 @@
 **Signal chats on your wrist, ready to answer.** For Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
 
 > Unofficial. Not made, checked or supported by Signal Messenger or the Signal Foundation.
-> Early version: it was tested with pretend chats in watch emulators, not yet with a real account or a real watch.
+> Early version: linking, messages and reactions work with a real account and a real watch. Most other things, and the watches
+> that nobody has tried yet, were only tested with pretend chats in emulators.
 
 - **Answer in seconds.** Hold one button and speak. Or pick a quick reply, or react with an emoji.
 - **Whole conversations,** with photos you can zoom into.
@@ -52,7 +53,7 @@ In `deploy/.env`, set these:
 
 - `BASE_URL`: the address your phone uses, such as `https://pebble.example.org`. Plain http only works for addresses in your
   home network. With Tailscale, `tailscale serve --bg 8080` gives the bridge an https address that only your devices reach.
-- `ALLOWED_ACCOUNTS`: your phone number with country code. Nobody else can link.
+- `ALLOWED_ACCOUNTS`: your phone number with country code, or your account ID. Nobody else can link.
 - `SETUP_PASSWORD`: a random password, for example from `openssl rand -hex 16`. The page asks for it before anybody can link an
   account or get a sign-in code. Give it only to the people in `ALLOWED_ACCOUNTS`.
 - `IMAGE=signal-pebble`: the image you built.
@@ -63,6 +64,23 @@ the limits for everybody. WebSockets have to work, and connections that are sile
 All settings are in [.env.example](deploy/.env.example).
 
 Keep the data volume and the key private. A backup of both is as good as a linked device.
+
+### Small servers and no Docker
+
+With one account, signal-cli and the bridge have run on about 115 MB, plus file cache, on a server with 1 GB. These settings
+make signal-cli use less. Large attachments and heavy use are not tested with them:
+
+```
+JAVA_OPTS=-Xmx160m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m
+```
+
+Without Docker you need Java 25 and signal-cli, and `go build` in `bridge/`. Run the bridge as a user of its own, with the
+variables of [.env.example](deploy/.env.example) and also `SIGNAL_CLI` (the path of the program), `DATA_DIR`, `DOWNLOAD_DIR` (the
+folder with both apps) and `LISTEN=127.0.0.1:8080`. `MASTER_KEY_FILE` and `SETUP_PASSWORD_FILE` take the secrets from files.
+
+**Use the Java version of signal-cli, not the one called "native".** With native 0.14.11, messages to others got stuck without
+an error, while Note to Self still worked. If messages don't go out, look for "signal-cli has not answered yet" in the
+bridge's log.
 
 ## Set up your watch
 

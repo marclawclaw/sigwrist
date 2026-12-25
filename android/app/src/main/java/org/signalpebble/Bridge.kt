@@ -32,6 +32,9 @@ data class Incoming(
     }
 }
 
+/** UNKNOWN: it may still be on its way. */
+enum class Sent { YES, NO, UNKNOWN }
+
 /** The link to the bridge: where it is and how this phone proves itself. */
 class Link(context: Context) {
     val prefs: SharedPreferences = context.getSharedPreferences("link", Context.MODE_PRIVATE)
@@ -60,19 +63,21 @@ class Link(context: Context) {
     fun forget() = prefs.edit { clear() }
 
     /** Sends a reply or reaction, with the same number each time so it arrives once at most. */
-    suspend fun send(chat: Long, body: JSONObject): Boolean {
+    suspend fun send(chat: Long, body: JSONObject): Sent {
         val url = "$server/api/chats/$chat/send"
+        var last = Sent.NO
         for (wait in listOf(0L, 2000L, 5000L)) {
             delay(wait)
             try {
                 val (status, _) = post(url, token, body)
-                if (status == 200) return true
-                if (status in 400..404) return false
+                if (status == 200) return Sent.YES
+                if (status in 400..404) return Sent.NO
+                last = if (status == 504) Sent.UNKNOWN else Sent.NO
             } catch (_: IOException) {
-                // try again
+                last = Sent.UNKNOWN // the bridge may have it, try again
             }
         }
-        return false
+        return last
     }
 
     private suspend fun post(url: String, token: String?, body: JSONObject) = withContext(Dispatchers.IO) {

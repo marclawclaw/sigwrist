@@ -25,7 +25,6 @@ type Bridge struct {
 	store    *Store
 	hub      *Hub
 	push     *Push
-	locks    keyLocks
 	limit    *limiter
 	pairs    *pairings
 	pictures pictures
@@ -38,7 +37,8 @@ type Bridge struct {
 	signal Signal
 	ctx    context.Context
 
-	members  sync.Mutex // held while somebody joins or leaves
+	patience time.Duration // how long a request waits for a message to be sent
+	members  sync.Mutex    // held while somebody joins or leaves
 	warned   sync.Once
 	mu       sync.Mutex
 	accounts map[UserID]*Account
@@ -150,7 +150,7 @@ func startBridge(ctx context.Context, cfg *Config, log zerolog.Logger, connect f
 		return nil, err
 	}
 	b := &Bridge{cfg: cfg, log: log, store: store, hub: newHub(), limit: newLimiter(), pairs: newPairings(),
-		links: newLinks(), ctx: ctx, accounts: map[UserID]*Account{}}
+		links: newLinks(), patience: sendPatience, ctx: ctx, accounts: map[UserID]*Account{}}
 	if b.push, err = newPush(b); err != nil {
 		return nil, err
 	}

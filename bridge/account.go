@@ -18,6 +18,9 @@ import (
 
 // Account is one linked Signal account with its chats.
 type Account struct {
+	sendMu sync.Mutex
+	sends  map[string]*sending // by operation ID
+
 	User   UserID
 	number string // empty for an account without one
 	b      *Bridge
@@ -45,7 +48,7 @@ func (b *Bridge) newAccount(user UserID) (*Account, error) {
 		return nil, err
 	}
 	a := &Account{User: user, number: b.store.getKV("number/" + string(user)), b: b, chats: chats,
-		log: b.log.With().Str("user", string(user)).Logger(), refreshed: make(chan struct{}, 1)}
+		log: b.log.With().Str("user", string(user)).Logger(), refreshed: make(chan struct{}, 1), sends: map[string]*sending{}}
 	a.ctx, a.end = context.WithCancel(b.ctx)
 	return a, chats.meet(string(user), a.number, "")
 }
@@ -650,10 +653,49 @@ func (a *Account) newTime() int64 {
 
 const opSent = "sent"
 
-// sendOnce sends at most one message per operation ID. Trying again uses the same time, so the apps of the
-// others see that it is the same message.
-func (a *Account) sendOnce(ctx context.Context, op string, send func(at int64) error) error {
-	defer a.b.locks.lock(string(a.User) + "/" + op)()
+// sending is a message on its way. It goes on when nobody waits for it any more.
+type sending struct {
+	done chan struct{}
+	err  error // once done
+}
+
+const (
+	// Phones give up on a request after about ten seconds, so they hear before that how it stands
+	sendPatience = 7 * time.Second
+	sendLife     = 2 * time.Minute
+)
+
+// sendOnce sends at most one message per operation ID. Whoever asks again while it is on its way waits for the same
+// one. Trying again later uses the same time, so the apps of the others see that it is the same message.
+func (a *Account) sendOnce(ctx context.Context, op string, send func(ctx context.Context, at int64) error) error {
+	a.sendMu.Lock()
+	s := a.sends[op]
+	if s == nil {
+		s = &sending{done: make(chan struct{})}
+		a.sends[op] = s
+		go func() {
+			ctx, cancel := context.WithTimeout(a.ctx, sendLife)
+			defer cancel()
+			if s.err = a.sendNow(ctx, op, send); s.err != nil {
+				a.log.Warn().Err(s.err).Msg("Cannot send")
+			}
+			a.sendMu.Lock()
+			delete(a.sends, op)
+			a.sendMu.Unlock()
+			close(s.done)
+		}()
+	}
+	a.sendMu.Unlock()
+	select {
+	case <-s.done:
+		return s.err
+	case <-time.After(a.b.patience):
+	case <-ctx.Done():
+	}
+	return errPending
+}
+
+func (a *Account) sendNow(ctx context.Context, op string, send func(ctx context.Context, at int64) error) error {
 	txn := a.b.store.opTxn(a.User, op)
 	if txn == opSent {
 		return nil
@@ -665,12 +707,23 @@ func (a *Account) sendOnce(ctx context.Context, op string, send func(at int64) e
 			return err
 		}
 	}
-	if err = send(at); errors.Is(err, context.DeadlineExceeded) {
+	if err = send(ctx, at); errors.Is(err, context.DeadlineExceeded) {
 		return errPending
 	} else if err != nil {
 		return err
 	}
 	return a.b.store.saveOp(a.User, op, opSent)
+}
+
+// readAfterSending marks a chat as read in the background: who answers has read it.
+func (a *Account) readAfterSending(chat ChatID) {
+	go func() {
+		ctx, cancel := context.WithTimeout(a.ctx, 25*time.Second)
+		defer cancel()
+		if err := a.markRead(ctx, chat, 0); err != nil {
+			a.log.Warn().Err(err).Msg("Cannot mark chat as read")
+		}
+	}()
 }
 
 // to addresses a chat for signal-cli.
@@ -701,7 +754,7 @@ func (r *sendResult) check() error {
 }
 
 func (a *Account) sendText(ctx context.Context, op string, chat ChatID, text string, quote *Entry) error {
-	return a.sendOnce(ctx, op, func(at int64) error {
+	return a.sendOnce(ctx, op, func(ctx context.Context, at int64) error {
 		info, err := a.chats.info(chat)
 		if err != nil {
 			return err
@@ -727,12 +780,13 @@ func (a *Account) sendText(ctx context.Context, op string, chat ChatID, text str
 			return err
 		}
 		a.tell("chat", chat)
+		a.readAfterSending(chat)
 		return nil
 	})
 }
 
 func (a *Account) sendReaction(ctx context.Context, op string, e *Entry, emoji string) error {
-	return a.sendOnce(ctx, op, func(int64) error {
+	return a.sendOnce(ctx, op, func(ctx context.Context, _ int64) error {
 		params := a.to(e.Chat)
 		params["emoji"], params["targetAuthor"], params["targetTimestamp"] = emoji, e.Sender, e.At
 		var res sendResult
@@ -745,6 +799,7 @@ func (a *Account) sendReaction(ctx context.Context, op string, e *Entry, emoji s
 		}
 		if err = a.chats.react(e.ID, string(a.User), emoji); err == nil {
 			a.tell("chat", e.Chat)
+			a.readAfterSending(e.Chat)
 		}
 		return err
 	})

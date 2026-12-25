@@ -212,11 +212,13 @@ Core.prototype.sendChats = function () {
 
 // Sends something once, however often the network makes us try.
 Core.prototype.deliver = function (chat, op, body) {
-  var self = this, tries = 0;
+  var self = this, tries = 0, waits = 0;
   body.op = 'watch-' + op;
   (function attempt() {
     self.api('POST', 'chats/' + chat + '/send', body, function (code) {
-      if (code !== 200 && code !== 400 && code !== 403 && code !== 404 && ++tries < 4) {
+      // The bridge is still at it, and each question waits a while. The watch gives up after 45 seconds.
+      if (code === 504 && ++waits < 5) return self.later(attempt, 500);
+      if (code !== 200 && code !== 504 && code !== 400 && code !== 403 && code !== 404 && ++tries < 4) {
         return self.later(attempt, 1000 * tries);
       }
       self.queue.push([{ Type: P.Type.SENT, Op: op, Flags: code === 200 ? 1 : 0 }]);

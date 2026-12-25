@@ -23,4 +23,5 @@
     <string name="service_text">Gibt Nachrichten an deine Uhr weiter</string>
     <string name="reply">Antworten</string>
     <string name="not_sent">Nicht gesendet: %1$s</string>
+    <string name="maybe_sent">Sendet noch. Sieh im Chat nach, bevor du es noch einmal schickst: %1$s</string>
 </resources>

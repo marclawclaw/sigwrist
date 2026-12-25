@@ -45,6 +45,7 @@ type signalCLI struct {
 	path, dir string
 	log       zerolog.Logger
 	receive   func(account string, envelope json.RawMessage) // called in order, one at a time
+	slow      time.Duration                                  // after this an answer is late enough for the log
 
 	mu      sync.Mutex
 	in      io.WriteCloser // nil while it is not running
@@ -53,7 +54,7 @@ type signalCLI struct {
 }
 
 func newSignalCLI(path, dir string, log zerolog.Logger, receive func(string, json.RawMessage)) *signalCLI {
-	return &signalCLI{path: path, dir: dir, log: log, receive: receive, pending: map[string]chan rpcAnswer{}}
+	return &signalCLI{path: path, dir: dir, log: log, receive: receive, slow: 10 * time.Second, pending: map[string]chan rpcAnswer{}}
 }
 
 // run keeps signal-cli going until the context ends.
@@ -182,8 +183,24 @@ func (s *signalCLI) call(ctx context.Context, method string, params map[string]a
 	if err != nil {
 		return err
 	}
+	began := time.Now()
+	slow := time.NewTimer(s.slow)
+	defer slow.Stop()
+	if method == "finishLink" {
+		slow.Stop() // waits for somebody to scan the code
+	}
+	late := false
+wait:
 	select {
+	case <-slow.C:
+		late = true
+		// Never the parameters: they hold the message
+		s.log.Warn().Str("method", method).Stringer("after", s.slow).Msg("signal-cli has not answered yet")
+		goto wait
 	case a := <-ch:
+		if late {
+			s.log.Info().Str("method", method).Stringer("after", time.Since(began).Round(time.Second)).Msg("signal-cli has answered at last")
+		}
 		if a.err != nil || out == nil {
 			return a.err
 		}

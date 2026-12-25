@@ -46,13 +46,25 @@ func envOr(key, def string) string {
 	return def
 }
 
+// secretEnv reads a secret from a variable, or from the file that the variable with _FILE names.
+func secretEnv(key string) (string, error) {
+	file := os.Getenv(key + "_FILE")
+	if file == "" {
+		return strings.TrimSpace(os.Getenv(key)), nil
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("%s_FILE: %w", key, err)
+	}
+	return strings.TrimSpace(string(b)), nil
+}
+
 func loadConfig() (*Config, error) {
 	c := &Config{
 		Listen:     envOr("LISTEN", ":8080"),
 		DataDir:    envOr("DATA_DIR", "./data"),
 		Downloads:  envOr("DOWNLOAD_DIR", "./downloads"),
 		SignalCLI:  envOr("SIGNAL_CLI", "signal-cli"),
-		Password:   strings.TrimSpace(os.Getenv("SETUP_PASSWORD")),
 		TrustProxy: envOr("TRUST_PROXY", "false") == "true",
 		PushHosts:  list(os.Getenv("PUSH_EXTRA_ORIGINS")),
 		LogLevel:   envOr("LOG_LEVEL", "info"),
@@ -74,6 +86,9 @@ func loadConfig() (*Config, error) {
 	if len(c.Accounts) == 0 {
 		return nil, errors.New("ALLOWED_ACCOUNTS must name at least one phone number, e.g. +4915112345678")
 	}
+	if c.Password, err = secretEnv("SETUP_PASSWORD"); err != nil {
+		return nil, err
+	}
 	if len(c.Password) < 16 {
 		return nil, errors.New("SETUP_PASSWORD must have at least 16 characters, best random ones: openssl rand -hex 16")
 	}
@@ -82,13 +97,9 @@ func loadConfig() (*Config, error) {
 		return nil, errors.New("KEEP_DAYS must be a number of days, e.g. 30")
 	}
 	c.Keep = time.Duration(days) * 24 * time.Hour
-	key := os.Getenv("MASTER_KEY")
-	if file := os.Getenv("MASTER_KEY_FILE"); file != "" {
-		b, err := os.ReadFile(file)
-		if err != nil {
-			return nil, fmt.Errorf("MASTER_KEY_FILE: %w", err)
-		}
-		key = string(b)
+	key, err := secretEnv("MASTER_KEY")
+	if err != nil {
+		return nil, err
 	}
 	c.MasterKey, err = base64.StdEncoding.DecodeString(strings.TrimSpace(key))
 	if err != nil || len(c.MasterKey) != 32 {

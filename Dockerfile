@@ -6,7 +6,8 @@ RUN go mod download
 COPY bridge/ ./
 RUN CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o /bridge .
 
-# signal-cli speaks to Signal. The Java version, as the native one is only made for amd64.
+# signal-cli speaks to Signal. Always the Java version: with the native one, messages to others have got stuck without an
+# error (seen with 0.14.11), and it is only made for amd64.
 FROM debian:trixie-slim AS signal
 ARG SIGNAL_CLI=0.14.11 SIGNAL_CLI_SHA256=8653c5eb2b6ca7ba7561a198142b5534b7aa082460e4080afa2968948d969c77
 ADD --checksum=sha256:$SIGNAL_CLI_SHA256 https://github.com/AsamK/signal-cli/releases/download/v$SIGNAL_CLI/signal-cli-$SIGNAL_CLI.tar.gz /signal-cli.tar.gz
