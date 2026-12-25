@@ -18,7 +18,8 @@ RUN useradd --uid 10001 --no-create-home --home-dir /app bridge && install -d -o
 COPY --from=signal /signal-cli /opt/signal-cli
 COPY --from=build /bridge /app/bridge
 COPY dist/signal-pebble.pbw dist/signal-pebble.apk /app/downloads/
-COPY LICENSE /app/
+COPY LICENSE NOTICE /app/
+COPY licenses /app/licenses
 ENV SIGNAL_CLI=/opt/signal-cli/bin/signal-cli
 WORKDIR /app
 USER 10001

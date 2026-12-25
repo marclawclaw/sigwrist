@@ -1,5 +1,7 @@
 *
 !LICENSE
+!NOTICE
+!licenses
 !bridge/*.go
 !bridge/go.*
 !bridge/web

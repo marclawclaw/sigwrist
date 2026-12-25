@@ -1,0 +1,20 @@
+Signal Pebble
+Copyright (C) 2026 the Signal Pebble contributors
+
+Signal Pebble is based on Wristrix, https://github.com/gymnae/wristrix
+Copyright (C) gymnae and the Wristrix contributors
+Changed since December 2026 to work with Signal instead of Matrix. The changes are in the git history.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
+License, version 3 only, as published by the Free Software Foundation. It comes WITHOUT ANY WARRANTY, without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text is in LICENSE.
+
+Other people's work that comes with it:
+
+- watch/src/c/keyboard: pebble-keyboard by Tom Bolger, Apache-2.0, see watch/src/c/keyboard/LICENSE
+- Go modules in the bridge: MIT and BSD licences, see licenses/go-modules.txt
+- signal-cli in the container image, a program of its own: GPL-3.0, see licenses/signal-cli-GPL-3.0.txt.
+  Unchanged; the source of the version used is at https://github.com/AsamK/signal-cli, its number is in the Dockerfile.
+- Libraries in the Android app: PebbleKit Android 2, OkHttp, AndroidX and Kotlin coroutines, all Apache-2.0
+
+"Signal" is a trademark of Signal Technology Foundation. This project is not made, checked or supported by it.

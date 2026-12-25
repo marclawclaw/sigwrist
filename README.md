@@ -176,4 +176,4 @@ message store, linking, sign-in, web page, name and icons.
 
 Licence: [AGPL-3.0](LICENSE), like Wristrix. If you let others use a changed version over a network, you have to offer them its
 source. signal-cli (GPL-3.0) runs as its own program. The keyboard is
-[pebble-keyboard](https://github.com/TomBolger/pebble-keyboard) by Tom Bolger (Apache-2.0).
+[pebble-keyboard](https://github.com/TomBolger/pebble-keyboard) by Tom Bolger (Apache-2.0). All notices are in [NOTICE](NOTICE).
