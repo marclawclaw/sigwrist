@@ -36,18 +36,18 @@ More in [Privacy](PRIVACY.md).
 
 ## Run the bridge
 
-There are no finished downloads yet, so you build it yourself. You need Docker, on an Intel or AMD computer:
-the tools for the watch and Android apps aren't made for ARM. The image itself also runs on 64-bit ARM, such as a Raspberry Pi.
-To build it there, copy the two apps from `dist/` over and run `docker build -t sigwrist .`. That compiles Signal's library,
-which takes long and needs a lot of memory.
+You need Docker, on an Intel or AMD computer or on 64-bit ARM, such as a Raspberry Pi. The image is ready-made and brings the
+watch app and the Android app along.
 
 ```sh
-./build.sh                                   # both apps and the image "sigwrist"
+git clone https://github.com/marclawclaw/sigwrist.git && cd sigwrist
 cp deploy/.env.example deploy/.env           # then edit it, see below
 mkdir -m 700 deploy/secrets && openssl rand -base64 32 > deploy/secrets/master_key
 chmod 644 deploy/secrets/master_key          # the container's own user has to read it; the folder stays closed
 docker compose -f deploy/compose.yaml up -d
 ```
+
+To update: `git pull`, then `docker compose -f deploy/compose.yaml pull`, then the last line again.
 
 In `deploy/.env`, set these:
 
@@ -56,7 +56,6 @@ In `deploy/.env`, set these:
 - `ALLOWED_ACCOUNTS`: your phone number with country code, or your account ID. Nobody else can link.
 - `SETUP_PASSWORD`: a random password, for example from `openssl rand -hex 16`. The page asks for it before anybody can link an
   account or get a sign-in code. Give it only to the people in `ALLOWED_ACCOUNTS`.
-- `IMAGE=sigwrist`: the image you built.
 
 The bridge listens on `127.0.0.1:8080`. Point your reverse proxy there: [Caddy](deploy/Caddyfile.example),
 [nginx](deploy/nginx.example.conf), and set `TRUST_PROXY=true`, or strangers can use up
@@ -64,6 +63,14 @@ the limits for everybody. WebSockets have to work, and connections that are sile
 All settings are in [.env.example](deploy/.env.example).
 
 Keep the data volume and the key private. A backup of both is as good as a linked device.
+
+### Build it yourself
+
+`./build.sh` makes both apps and the image `sigwrist` with Docker. Then set `IMAGE=sigwrist` in `deploy/.env`. This needs an Intel or
+AMD computer: the tools for the watch and Android apps aren't made for ARM. For an image for ARM, copy the two apps from `dist/`
+over and run `docker build -t sigwrist .` there. That compiles Signal's library, which takes long and needs a lot of memory.
+
+An Android app that you built has your own signature. To change between it and the one from GitHub, uninstall it first.
 
 ### Small servers and no Docker
 
@@ -76,7 +83,8 @@ JAVA_OPTS=-Xmx160m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxMeta
 
 This works with signal-cli's own release, as in the image. Some packages of it ignore `JAVA_OPTS`; there use `JAVA_TOOL_OPTIONS`.
 
-Without Docker you need Java 25 and signal-cli, and `go build` in `bridge/`. Run the bridge as a user of its own, with the
+Without Docker you need Java 25 and signal-cli, `go build` in `bridge/`, and both apps from the
+[latest release](https://github.com/marclawclaw/sigwrist/releases/latest). Run the bridge as a user of its own, with the
 variables of [.env.example](deploy/.env.example) and also `SIGNAL_CLI` (the path of the program), `DATA_DIR`, `DOWNLOAD_DIR` (the
 folder with both apps) and `LISTEN=127.0.0.1:8080`. `MASTER_KEY_FILE` and `SETUP_PASSWORD_FILE` take the secrets from files.
 
@@ -92,7 +100,7 @@ bridge's log.
 2. Open the same address on your phone and sign in with the setup password and a code, which arrives in your own **Note to Self** chat.
 3. Tap **Install the watch app** and choose the Pebble app. That copy knows the address of your bridge. Open it on the watch
    and type the six digits it shows into the page.
-4. Android: install the Android app from the page and tap **Connect this phone**. Allow it to run in the background. Then
+4. Android: install the Android app from the page, or [with Obtainium](#android-app-with-obtainium), and tap **Connect this phone**. Allow it to run in the background. Then
    mute Signal in the Pebble app's notification settings, or every message shows up twice on the watch.
 5. Tap **Send a test message**.
 
@@ -100,6 +108,24 @@ The page can also sign out all other browsers, and remove a lost watch or phone.
 
 **To stop using it,** tap **Unlink and delete everything** on the page. Then remove *Sigwrist* in Signal under Linked
 devices as well: a linked device can't take itself off that list. If you lose the server, do this at once.
+
+### Android app with Obtainium
+
+The app is not on Google Play. [Obtainium](https://github.com/ImranR98/Obtainium) installs it from GitHub and tells you about
+new versions:
+
+1. Install Obtainium and open **Add App**.
+2. Enter `https://github.com/marclawclaw/sigwrist` as the source address and tap **Add**.
+3. Tap **Install**. Android asks once whether Obtainium may install apps.
+4. Open your bridge's page on the phone and tap **Connect this phone**.
+
+If you installed the app from your bridge before, you can add it to Obtainium in the same way and stay connected, as long as the
+bridge uses the ready-made image. Update the bridge first, then the app.
+
+Obtainium only looks after the Android app. The watch app comes from your bridge's page.
+
+To check a download, `apksigner verify --print-certs sigwrist.apk` has to show this SHA-256:
+`2c05ef8e12948c9385f0a2ffc7ae8d49dc6133de78bae76d5b288e44fda4f38c`
 
 ### On the watch
 
@@ -208,8 +234,8 @@ also follows Wristrix has its tags too, with the same names.
 - In the repository's settings, make an environment called `release` with two secrets: `ANDROID_KEYSTORE`
   (`base64 -w0 android/signing/release.p12`) and `ANDROID_KEYSTORE_PASSWORD` (the text in `android/signing/password`). GitHub's
   free plan only has environments in public repositories. Keep a backup of both files.
-- After the release, check that the image `sigwrist` is public under *Packages*. Then say in
-  "Run the bridge" that nobody has to build it any more.
+- After the release, check that the image `sigwrist` is public under *Packages*. Otherwise nobody
+  else can download it.
 
 **Update the bridge first,** then put the watch app in the store: a new watch app may need something that older bridges
 don't have.
