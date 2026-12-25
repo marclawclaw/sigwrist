@@ -57,3 +57,18 @@ save(menu, "watch/resources/images/menu_icon.png")
 for folder, launcher, status in (("mdpi", 48, 24), ("xhdpi", 96, 48), ("xxhdpi", 144, 72), ("xxxhdpi", 192, 96)):
     save(app_icon(launcher), f"android/app/src/main/res/mipmap-{folder}/ic_launcher.png")
     save(stone(status, 0.9, (255, 255, 255, 255), CLEAR), f"android/app/src/main/res/drawable-{folder}/ic_message.png")
+
+# Appstore: icons, and a banner for each watch from its first and third screenshot
+for s in (80, 144):
+    save(app_icon(s), f"store/icon-{s}.png")
+for watch in ("emery", "gabbro", "flint"):
+    banner = Image.new("RGBA", (720, 320), VIOLET)
+    banner.alpha_composite(stone(180, 1, SAND, VIOLET), (30, 70))
+    for x, shot in ((240, 1), (480, 3)):
+        im = Image.open(root / f"store/{watch}_{shot}.png").convert("RGBA")
+        im = im.resize((220, im.height * 220 // im.width), Image.LANCZOS)
+        big = Image.new("L", (im.width * 4, im.height * 4))
+        ImageDraw.Draw(big).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=440 if watch == "gabbro" else 56, fill=255)
+        im.putalpha(big.resize(im.size, Image.LANCZOS))
+        banner.alpha_composite(im, (x, (320 - im.height) // 2))
+    save(banner.convert("RGB"), f"store/banner_{watch}.png")

@@ -71,5 +71,7 @@ local-network hosts; everything else is upgraded to https. Change both together.
   updates must be signed with: never delete or regenerate it.
 - Never use Signal's logo or suggest that Signal made this. Credit Wristrix; everything stays AGPL-3.0.
 - UI strings exist in English and German (web page, watch, Android `values-de`); add both.
-- User-facing docs (README.md, PRIVACY.md) and code comments are written in short, plain language that
+- Releases are described in README, "Releasing". Never upload a `.pbw` that came from a bridge to the store: it has that bridge's
+  address in it. Local tags are Wristrix's: never `git push --tags`.
+- User-facing docs (README.md, PRIVACY.md, `store/listing.md`) and code comments are written in short, plain language that
   describes behaviour from the wearer's point of view; match that style.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Stands in for signal-cli, with invented people, to try Signal Pebble without a Signal account.
 // Linking works by itself two seconds after the code is shown. Say something with: curl 'localhost:8099/say?who=mira&text=Hi'
+// Let every message take 15 seconds with: curl 'localhost:8099/?slow=15'
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const dir = process.argv[process.argv.indexOf('--config') + 1];
@@ -13,7 +14,7 @@ const PEOPLE = {
 const GROUP = { id: 'ZGVtbw==', name: 'Allotment club' };
 const linkedFile = path.join(dir, 'linked');
 const write = o => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
-let clock = 0;
+let clock = 0, slow = 0;
 const time = ago => { clock = Math.max(clock + 1, Date.now() - ago * 60000); return ago ? Date.now() - ago * 60000 : clock; };
 
 function say(who, message, { ago = 0, group = false, ...more } = {}) {
@@ -40,7 +41,7 @@ function story() {
 		fs.copyFileSync(picture, path.join(dir, 'attachments', 'demo.png'));
 		say('mira', 'View from the pier', { ago: 12, attachments: [{ contentType: 'image/png', id: 'demo.png', width: 480, height: 320 }] });
 	}
-	say('mira', 'It leaves at 10:40, so meet me at the ticket office?', { ago: 2 });
+	say('mira', 'It leaves in an hour. Meet me at the ticket office?', { ago: 2 });
 }
 
 const answers = {
@@ -55,7 +56,11 @@ const answers = {
 	},
 	listContacts: () => [{ ...ME, name: '' }, ...Object.values(PEOPLE)],
 	listGroups: () => [{ ...GROUP, isMember: true, isBlocked: false, messageExpirationTime: 0 }],
-	send: p => { process.stderr.write('demo: sent ' + JSON.stringify(p) + '\n'); return { timestamp: p.timestamp, results: [{ type: 'SUCCESS' }] }; },
+	send: async p => {
+		if (!p.noteToSelf) await new Promise(done => setTimeout(done, slow * 1000));
+		process.stderr.write('demo: sent ' + JSON.stringify(p) + '\n');
+		return { timestamp: p.timestamp, results: [{ type: 'SUCCESS' }] };
+	},
 	sendReaction: p => { process.stderr.write('demo: reacted ' + p.emoji + '\n'); return { results: [{ type: 'SUCCESS' }] }; },
 	deleteLocalAccountData: () => { fs.rmSync(linkedFile, { force: true }); return {}; },
 };
@@ -72,5 +77,6 @@ process.stdin.on('end', () => process.exit());
 http.createServer((req, res) => {
 	const q = new URL(req.url, 'http://x').searchParams;
 	if (PEOPLE[q.get('who')]) say(q.get('who'), q.get('text') || 'Hello', { group: q.has('group') });
+	if (q.has('slow')) slow = Number(q.get('slow'));
 	res.end('ok\n');
 }).listen(process.env.DEMO_PORT || 8099, '127.0.0.1');

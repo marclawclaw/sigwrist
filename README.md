@@ -191,6 +191,48 @@ To try everything without a Signal account, start the bridge with `SIGNAL_CLI=te
 `version` in `watch/package.json` counts for everything. The first Android build makes a signing key in `android/signing`. Keep
 it: phones only accept updates signed with the same key.
 
+### Releasing
+
+GitHub tests and builds every change. To publish, raise `version` in `watch/package.json`, commit, wait until the build is
+green, and push a tag with the same number:
+
+```sh
+git push origin main:refs/tags/v0.1.0
+```
+
+That makes the image, and a release with `signal-pebble.apk` and `signal-pebble.pbw`. Don't use `git push --tags`: a clone that
+also follows Wristrix has its tags too, with the same names.
+
+**Once, before the first release:**
+
+- In the repository's settings, make an environment called `release` with two secrets: `ANDROID_KEYSTORE`
+  (`base64 -w0 android/signing/release.p12`) and `ANDROID_KEYSTORE_PASSWORD` (the text in `android/signing/password`). GitHub's
+  free plan only has environments in public repositories. Keep a backup of both files.
+- After the release, check that the image `signal-pebble` is public under *Packages*. Then say in
+  "Run the bridge" that nobody has to build it any more.
+
+**Update the bridge first,** then put the watch app in the store: a new watch app may need something that older bridges
+don't have.
+
+**The Pebble appstore** gets the same `signal-pebble.pbw` as the GitHub release. Never upload one that you got from a bridge: it
+has the address of that bridge in it. Texts and pictures are in [store/](store/listing.md). After `pebble login`, in `watch/`:
+
+```sh
+gh release download v0.1.0 --repo marclawclaw/signal-pebble --pattern signal-pebble.pbw --dir ../dist --clobber
+
+# The first time. This is public at once, even without --is-published.
+pebble publish --non-interactive --pbw ../dist/signal-pebble.pbw --category notifications \
+  --source https://github.com/marclawclaw/signal-pebble --release-notes "First version" \
+  --description "$(sed '1,/^## Description/d' ../store/listing.md)" \
+  --icon-small ../store/icon-80.png --icon-large ../store/icon-144.png --screenshots ../store/{emery,gabbro,flint}_?.png
+
+# Later versions
+pebble publish --non-interactive --is-published --pbw ../dist/signal-pebble.pbw --release-notes "…"
+```
+
+Banners and the website go in at [developer.repebble.com/dashboard](https://developer.repebble.com/dashboard), which can also do
+all of the above.
+
 ## Credits and licence
 
 Signal Pebble is a fork of [Wristrix](https://github.com/gymnae/wristrix) by gymnae, which does the same for Matrix. The watch
