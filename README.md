@@ -3,8 +3,8 @@
 **Signal chats on your wrist, ready to answer.** For Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
 
 > Unofficial. Not made, checked or supported by Signal Messenger or the Signal Foundation.
-> Early version: linking, messages and reactions work with a real account and a real watch. Most other things, and the watches
-> that nobody has tried yet, were only tested with pretend chats in emulators.
+> Early version: linking, messages and reactions work with a real account on a real Pebble Time 2. The Pebble Round 2, the
+> Pebble 2 Duo and most other things were only tested with pretend chats in emulators.
 
 - **Answer in seconds.** Hold one button and speak. Or pick a quick reply, or react with an emoji.
 - **Whole conversations,** with photos you can zoom into.
