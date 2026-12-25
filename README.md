@@ -112,20 +112,28 @@ devices as well: a linked device can't take itself off that list. If you lose th
 ### Android app with Obtainium
 
 The app is not on Google Play. [Obtainium](https://github.com/ImranR98/Obtainium) installs it from GitHub and tells you about
-new versions:
+new versions. With Obtainium on your phone, tap this there:
 
-1. Install Obtainium and open **Add App**.
-2. Enter `https://github.com/marclawclaw/sigwrist` as the source address and tap **Add**.
-3. Tap **Install**. Android asks once whether Obtainium may install apps.
-4. Open your bridge's page on the phone and tap **Connect this phone**.
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/sigwrist)
+
+1. Confirm that you want to add the app. If the badge doesn't work, open **Add App** in Obtainium, enter
+   `https://github.com/marclawclaw/sigwrist` and tap **Add**.
+2. Tap **Install**. Android asks once whether Obtainium may install apps.
+3. Open your bridge's page on the phone and tap **Connect this phone**.
 
 If you installed the app from your bridge before, you can add it to Obtainium in the same way and stay connected, as long as the
 bridge uses the ready-made image. Update the bridge first, then the app.
 
 Obtainium only looks after the Android app. The watch app comes from your bridge's page.
 
-To check a download, `apksigner verify --print-certs sigwrist.apk` has to show this SHA-256:
-`2c05ef8e12948c9385f0a2ffc7ae8d49dc6133de78bae76d5b288e44fda4f38c`
+To check that the app is genuine, copy this and paste it into [AppVerifier](https://github.com/soupslurpr/AppVerifier):
+
+```
+org.sigwrist
+2C:05:EF:8E:12:94:8C:93:85:F0:A2:FF:C7:AE:8D:49:DC:61:33:DE:78:BA:E7:6D:5B:28:8E:44:FD:A4:F3:8C
+```
+
+`apksigner verify --print-certs sigwrist.apk` shows the same SHA-256, in small letters without colons.
 
 ### On the watch
 
