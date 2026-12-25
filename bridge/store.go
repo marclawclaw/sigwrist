@@ -300,7 +300,7 @@ func (s *Store) removeDevice(user UserID, device int64) error {
 	return err
 }
 
-// chatHandle gives a room a small number, because room IDs are too long for the watch.
+// chatHandle gives a chat a small number, because chat IDs are too long for the watch.
 func (s *Store) chatHandle(user UserID, room ChatID) (h int64, err error) {
 	err = s.db.QueryRow(`SELECT handle FROM chat WHERE user_id = ? AND room_id = ?`, user, room).Scan(&h)
 	if errors.Is(err, sql.ErrNoRows) {
