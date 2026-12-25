@@ -17,7 +17,7 @@ RUN mkdir /signal-cli && tar -xzf /signal-cli.tar.gz -C /signal-cli --strip-comp
 FROM rust:1.98.1-bookworm AS libsignal
 COPY --from=signal /signal-cli/lib /signal-cli
 RUN mkdir /native; [ "$(uname -m)" = aarch64 ] || exit 0; set -eu; \
-	apt-get update; apt-get install -y --no-install-recommends clang libclang-dev cmake make protobuf-compiler git; \
+	apt-get update; apt-get install -y --no-install-recommends clang libclang-dev cmake make protobuf-compiler libprotobuf-dev git; \
 	version=$(basename /signal-cli/libsignal-client-*.jar .jar); \
 	git clone -q --depth 1 --branch "v${version#libsignal-client-}" https://github.com/signalapp/libsignal.git /src; cd /src; \
 	java/build_jni.sh desktop; \
