@@ -104,6 +104,11 @@ jobs:
           echo "$out" | cut -c1-600
           ! echo "$out" | grep -qiE 'UnsatisfiedLink|NoClassDefFound|native library|libsignal_jni'
           echo "$out" | grep -q '"id":1'
+      - name: Do the settings for small servers reach signal-cli?
+        run: |
+          opts=$(sed -n 's/^#JAVA_OPTS=//p' deploy/.env.example)
+          docker run --rm --network none --read-only --tmpfs /tmp:exec --cap-drop ALL -e "JAVA_OPTS=$opts -XX:+PrintFlagsFinal" \
+            signal-pebble /opt/signal-cli/bin/signal-cli --config /tmp/s --version | grep -E ' MaxHeapSize .* 167772160 '
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
         env:

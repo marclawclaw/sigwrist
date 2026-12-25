@@ -74,6 +74,8 @@ make signal-cli use less. Large attachments and heavy use are not tested with th
 JAVA_OPTS=-Xmx160m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m
 ```
 
+This works with signal-cli's own release, as in the image. Some packages of it ignore `JAVA_OPTS`; there use `JAVA_TOOL_OPTIONS`.
+
 Without Docker you need Java 25 and signal-cli, and `go build` in `bridge/`. Run the bridge as a user of its own, with the
 variables of [.env.example](deploy/.env.example) and also `SIGNAL_CLI` (the path of the program), `DATA_DIR`, `DOWNLOAD_DIR` (the
 folder with both apps) and `LISTEN=127.0.0.1:8080`. `MASTER_KEY_FILE` and `SETUP_PASSWORD_FILE` take the secrets from files.
