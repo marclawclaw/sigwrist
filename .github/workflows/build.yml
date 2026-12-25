@@ -73,6 +73,7 @@ jobs:
   image:
     needs: [test, apps]
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { arch: amd64, runner: ubuntu-24.04 }

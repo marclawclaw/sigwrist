@@ -20,8 +20,9 @@ RUN mkdir /native; [ "$(uname -m)" = aarch64 ] || exit 0; set -eu; \
 	apt-get update; apt-get install -y --no-install-recommends clang libclang-dev cmake make protobuf-compiler git; \
 	version=$(basename /signal-cli/libsignal-client-*.jar .jar); \
 	git clone -q --depth 1 --branch "v${version#libsignal-client-}" https://github.com/signalapp/libsignal.git /src; cd /src; \
-	RUSTFLAGS="--cfg aes_armv8 --cfg tokio_unstable" cargo build --locked --release -p libsignal-jni --features log/release_max_level_info; \
-	strip --strip-unneeded -o /native/libsignal_jni.so target/release/libsignal_jni.so
+	java/build_jni.sh desktop; \
+	strip --strip-unneeded -o /native/libsignal_jni.so java/client/src/main/resources/libsignal_jni_aarch64.so; \
+	nm -D --defined-only /native/libsignal_jni.so | grep -q Java_org_signal_libsignal
 
 FROM eclipse-temurin:25-jre
 LABEL org.opencontainers.image.source=https://github.com/marclawclaw/signal-pebble org.opencontainers.image.licenses=AGPL-3.0-only
