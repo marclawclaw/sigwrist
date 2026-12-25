@@ -1,4 +1,4 @@
-# Signal Pebble
+# Sigwrist
 
 **Signal chats on your wrist, ready to answer.** For Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
 
@@ -18,7 +18,7 @@ your Signal account, like Signal on a computer. It uses [signal-cli](https://git
 | | Android | iPhone |
 |---|---|---|
 | New message | The chat opens on the watch by itself | Signal's own notification |
-| Reply by voice, quick reply, reaction | One button in the opened chat | Open Signal Pebble, the chat is in front |
+| Reply by voice, quick reply, reaction | One button in the opened chat | Open Sigwrist, the chat is in front |
 
 Languages: English and German.
 
@@ -38,11 +38,11 @@ More in [Privacy](PRIVACY.md).
 
 There are no finished downloads yet, so you build it yourself. You need Docker, on an Intel or AMD computer:
 the tools for the watch and Android apps aren't made for ARM. The image itself also runs on 64-bit ARM, such as a Raspberry Pi.
-To build it there, copy the two apps from `dist/` over and run `docker build -t signal-pebble .`. That compiles Signal's library,
+To build it there, copy the two apps from `dist/` over and run `docker build -t sigwrist .`. That compiles Signal's library,
 which takes long and needs a lot of memory.
 
 ```sh
-./build.sh                                   # both apps and the image "signal-pebble"
+./build.sh                                   # both apps and the image "sigwrist"
 cp deploy/.env.example deploy/.env           # then edit it, see below
 mkdir -m 700 deploy/secrets && openssl rand -base64 32 > deploy/secrets/master_key
 chmod 644 deploy/secrets/master_key          # the container's own user has to read it; the folder stays closed
@@ -56,7 +56,7 @@ In `deploy/.env`, set these:
 - `ALLOWED_ACCOUNTS`: your phone number with country code, or your account ID. Nobody else can link.
 - `SETUP_PASSWORD`: a random password, for example from `openssl rand -hex 16`. The page asks for it before anybody can link an
   account or get a sign-in code. Give it only to the people in `ALLOWED_ACCOUNTS`.
-- `IMAGE=signal-pebble`: the image you built.
+- `IMAGE=sigwrist`: the image you built.
 
 The bridge listens on `127.0.0.1:8080`. Point your reverse proxy there: [Caddy](deploy/Caddyfile.example),
 [nginx](deploy/nginx.example.conf), and set `TRUST_PROXY=true`, or strangers can use up
@@ -98,7 +98,7 @@ bridge's log.
 
 The page can also sign out all other browsers, and remove a lost watch or phone.
 
-**To stop using it,** tap **Unlink and delete everything** on the page. Then remove *Signal Pebble* in Signal under Linked
+**To stop using it,** tap **Unlink and delete everything** on the page. Then remove *Sigwrist* in Signal under Linked
 devices as well: a linked device can't take itself off that list. If you lose the server, do this at once.
 
 ### On the watch
@@ -159,7 +159,7 @@ Signal. If a message opened the app, that happens once you press a button or tou
 To save the battery, the app closes by itself: 30 seconds after a message opened it, or after five minutes without a button
 press.
 
-**Colours, text size, vibration and left-handed mode:** in the Pebble app, open the settings of Signal Pebble.
+**Colours, text size, vibration and left-handed mode:** in the Pebble app, open the settings of Sigwrist.
 
 **Letters:** the watch only has Latin letters and most emoji. Cyrillic and Greek are spelled with Latin letters, and what can't
 be shown becomes `[…]`.
@@ -167,7 +167,7 @@ be shown becomes `[…]`.
 ### iPhone
 
 Apple doesn't let a message open a watch app. Keep Signal's notifications: the Pebble app shows them on the watch. To answer,
-open Signal Pebble, where the new message is in front. Put it on a long press of a button (on the watch: Settings → Quick
+open Sigwrist, where the new message is in front. Put it on a long press of a button (on the watch: Settings → Quick
 Launch), then you need no menu. A Pebble plugin that comes with the watch app can also show notifications with replies, on
 watchfaces that can show **Unread Signal messages**.
 
@@ -200,7 +200,7 @@ green, and push a tag with the same number:
 git push origin main:refs/tags/v0.1.0
 ```
 
-That makes the image, and a release with `signal-pebble.apk` and `signal-pebble.pbw`. Don't use `git push --tags`: a clone that
+That makes the image, and a release with `sigwrist.apk` and `sigwrist.pbw`. Don't use `git push --tags`: a clone that
 also follows Wristrix has its tags too, with the same names.
 
 **Once, before the first release:**
@@ -208,26 +208,26 @@ also follows Wristrix has its tags too, with the same names.
 - In the repository's settings, make an environment called `release` with two secrets: `ANDROID_KEYSTORE`
   (`base64 -w0 android/signing/release.p12`) and `ANDROID_KEYSTORE_PASSWORD` (the text in `android/signing/password`). GitHub's
   free plan only has environments in public repositories. Keep a backup of both files.
-- After the release, check that the image `signal-pebble` is public under *Packages*. Then say in
+- After the release, check that the image `sigwrist` is public under *Packages*. Then say in
   "Run the bridge" that nobody has to build it any more.
 
 **Update the bridge first,** then put the watch app in the store: a new watch app may need something that older bridges
 don't have.
 
-**The Pebble appstore** gets the same `signal-pebble.pbw` as the GitHub release. Never upload one that you got from a bridge: it
+**The Pebble appstore** gets the same `sigwrist.pbw` as the GitHub release. Never upload one that you got from a bridge: it
 has the address of that bridge in it. Texts and pictures are in [store/](store/listing.md). After `pebble login`, in `watch/`:
 
 ```sh
-gh release download v0.1.0 --repo marclawclaw/signal-pebble --pattern signal-pebble.pbw --dir ../dist --clobber
+gh release download v0.1.0 --repo marclawclaw/sigwrist --pattern sigwrist.pbw --dir ../dist --clobber
 
 # The first time. This is public at once, even without --is-published.
-pebble publish --non-interactive --pbw ../dist/signal-pebble.pbw --category notifications \
-  --source https://github.com/marclawclaw/signal-pebble --release-notes "First version" \
+pebble publish --non-interactive --pbw ../dist/sigwrist.pbw --category notifications \
+  --source https://github.com/marclawclaw/sigwrist --release-notes "First version" \
   --description "$(sed '1,/^## Description/d' ../store/listing.md)" \
   --icon-small ../store/icon-80.png --icon-large ../store/icon-144.png --screenshots ../store/{emery,gabbro,flint}_?.png
 
 # Later versions
-pebble publish --non-interactive --is-published --pbw ../dist/signal-pebble.pbw --release-notes "…"
+pebble publish --non-interactive --is-published --pbw ../dist/sigwrist.pbw --release-notes "…"
 ```
 
 Banners and the website go in at [developer.repebble.com/dashboard](https://developer.repebble.com/dashboard), which can also do
@@ -235,7 +235,7 @@ all of the above.
 
 ## Credits and licence
 
-Signal Pebble is a fork of [Wristrix](https://github.com/gymnae/wristrix) by gymnae, which does the same for Matrix. The watch
+Sigwrist is a fork of [Wristrix](https://github.com/gymnae/wristrix) by gymnae, which does the same for Matrix. The watch
 app, the Android app and much of the bridge come from there. Changed since December 2026: Signal instead of Matrix, with its own
 message store, linking, sign-in, web page, name and icons.
 

@@ -5,4 +5,4 @@
 !bridge/*.go
 !bridge/go.*
 !bridge/web
-!dist/signal-pebble.*
+!dist/sigwrist.*

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Signal Pebble puts Signal chats on Pebble watches (Pebble Time 2 = `emery`, Pebble Round 2 = `gabbro`, Pebble 2 Duo = `flint`).
+Sigwrist puts Signal chats on Pebble watches (Pebble Time 2 = `emery`, Pebble Round 2 = `gabbro`, Pebble 2 Duo = `flint`).
 It is a fork of Wristrix (Matrix; remote `upstream`). Three parts: a self-hosted Go server (the *bridge*), a Pebble watch app
 (C + PebbleKit JS), and an Android app (Kotlin).
 

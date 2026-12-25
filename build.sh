@@ -4,17 +4,17 @@
 # "build.sh apps" leaves out the image.
 set -eu
 cd "$(dirname "$0")"
-image=${IMAGE:-signal-pebble}
+image=${IMAGE:-sigwrist}
 mkdir -p dist
 
 echo "Watch app ..."
-docker build -q -t signal-pebble-watch watch >/dev/null
-box=signal-pebble-watch-build
+docker build -q -t sigwrist-watch watch >/dev/null
+box=sigwrist-watch-build
 docker rm -f $box >/dev/null 2>&1 || true
-docker create --name $box -w /src signal-pebble-watch sh -c 'rm -rf build .lock-waf* && pebble build' >/dev/null
+docker create --name $box -w /src sigwrist-watch sh -c 'rm -rf build .lock-waf* && pebble build' >/dev/null
 docker cp -q watch/. $box:/src
 docker start -a $box >dist/watch.log 2>&1 || { tail -40 dist/watch.log; docker rm -f $box >/dev/null; exit 1; }
-docker cp -q $box:/src/build/src.pbw dist/signal-pebble.pbw
+docker cp -q $box:/src/build/src.pbw dist/sigwrist.pbw
 docker rm $box >/dev/null
 
 echo "Android app ..."

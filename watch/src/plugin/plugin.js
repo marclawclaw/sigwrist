@@ -72,7 +72,7 @@ function unreadData(count) {
 }
 
 async function onSource(request, respond) {
-  if (!localStorage.getItem('token')) return respond.error('AUTH_REQUIRED', 'Open Signal Pebble on the watch first.');
+  if (!localStorage.getItem('token')) return respond.error('AUTH_REQUIRED', 'Open Sigwrist on the watch first.');
   var after = localStorage.getItem('seq');
   var lately = Date.now() - Number(localStorage.getItem('notified') || 0) < REPLY_LIKELY_MS;
   var res;

@@ -10,8 +10,8 @@ import (
 )
 
 var downloadTypes = map[string]string{
-	"signal-pebble.pbw": "application/octet-stream",
-	"signal-pebble.apk": "application/vnd.android.package-archive",
+	"sigwrist.pbw": "application/octet-stream",
+	"sigwrist.apk": "application/vnd.android.package-archive",
 }
 
 func (b *Bridge) downloads() []string {
@@ -39,7 +39,7 @@ func (b *Bridge) download(w http.ResponseWriter, r *http.Request) {
 	}
 	// Anybody may ask, so nothing is put into memory for each request
 	var content io.ReadSeeker
-	if name == "signal-pebble.pbw" {
+	if name == "sigwrist.pbw" {
 		data, err := b.watchApp(path, info)
 		if err != nil {
 			b.fail(w, r, err)

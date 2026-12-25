@@ -1,4 +1,4 @@
-package org.signalpebble
+package org.sigwrist
 
 /** What the watch is doing right now. */
 enum class Watch { NONE, FREE, OTHER_APP, OUR_APP }

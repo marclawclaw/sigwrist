@@ -1,4 +1,4 @@
-// Signal Pebble bridge: a linked Signal device that lives on your server and feeds Pebble watches.
+// Sigwrist bridge: a linked Signal device that lives on your server and feeds Pebble watches.
 package main
 
 import (
@@ -274,7 +274,7 @@ func main() {
 		return
 	}
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "signal-pebble:", err)
+		fmt.Fprintln(os.Stderr, "sigwrist:", err)
 		os.Exit(1)
 	}
 }

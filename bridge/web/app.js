@@ -8,10 +8,10 @@ const TEXT = {
 		link_wait: 'Waiting for your phone. The code works for three minutes.', link_screen: 'You need a second screen, as your phone has to scan the code.',
 		again_title: 'Already linked?', again_text: 'Get a code in your own “Note to Self” chat in Signal.', number: 'Your phone number, with country code', send_code: 'Send me a code',
 		code_sent: 'If this number is linked here, a code is now in your Note to Self.', signin_code: 'Code from Note to Self', sign_in: 'Sign in',
-		watch: 'Watch', watch_text: 'Open Signal Pebble on the watch and enter the six digits it shows.', watch_get: 'Install the watch app', watch_code: 'Digits on the watch', watch_connect: 'Connect',
+		watch: 'Watch', watch_text: 'Open Sigwrist on the watch and enter the six digits it shows.', watch_get: 'Install the watch app', watch_code: 'Digits on the watch', watch_connect: 'Connect',
 		watch_connected: 'Your watch is connected.', in_app: 'Connecting your watch…', test: 'Send a test message', test_sent: 'On its way to your watch.',
 		phone: 'Phone', android_text: 'With the Android app, new messages open on your watch by themselves.', android_get: 'Download the Android app', android_connect: 'Connect this phone', in_browser: 'Continue in the browser',
-		elsewhere: 'Without Android, Signal’s own notifications reach your watch as before. Open Signal Pebble there to answer: the new message is in front.',
+		elsewhere: 'Without Android, Signal’s own notifications reach your watch as before. Open Sigwrist there to answer: the new message is in front.',
 		push: 'Notifications from this page', push_text: 'Only for a device without Signal, or you get every message twice.', push_install: 'Add this page to your Home Screen and open it from there. Then you can turn on notifications.',
 		push_on: 'Turn on', push_off: 'Turn off', push_denied: 'Your browser blocks notifications for this page.',
 		chats: 'Chats', chats_text: 'Signal doesn’t tell linked devices which chats you muted, so choose it here. Muted chats don’t notify and are not in the list on the watch.', chats_none: 'Chats appear here with their first new message. Signal gives no older ones to this bridge.',
@@ -22,11 +22,11 @@ const TEXT = {
 		account: 'Account', connected: 'The bridge is running.', not_connected: 'The bridge’s Signal part is not running. It starts again by itself.',
 		trust: 'This server has to decrypt your messages to show them on a watch. Whoever runs it can read them.',
 		logout: 'Sign out here', logout_others: 'Sign out all other browsers', logged_out: 'Other browsers are signed out.', disconnect: 'Unlink and delete everything', disconnect_yes: 'Delete everything', cancel: 'Cancel',
-		disconnect_sure: 'This deletes your messages and keys from this bridge and disconnects your watch. Then also remove “Signal Pebble” in Signal under Linked devices.',
+		disconnect_sure: 'This deletes your messages and keys from this bridge and disconnects your watch. Then also remove “Sigwrist” in Signal under Linked devices.',
 		remove: 'Remove', seen: 'Last active', unofficial: 'Unofficial. Not connected with Signal Messenger or the Signal Foundation.', source: 'Source code (AGPL-3.0)',
 		e: {
 			slow_down: 'Too many tries. Wait a few minutes.', signal_unreachable: 'Signal can’t be reached at the moment. Try again soon.', link_expired: 'The code has expired. Show a new one.',
-			link_failed: 'Linking didn’t work. Try again.', already_linked: 'This account is linked already. Sign in with a code instead.', user_not_allowed: 'This account may not use this bridge. Ask whoever runs it, and remove “Signal Pebble” from your linked devices.',
+			link_failed: 'Linking didn’t work. Try again.', already_linked: 'This account is linked already. Sign in with a code instead.', user_not_allowed: 'This account may not use this bridge. Ask whoever runs it, and remove “Sigwrist” from your linked devices.',
 			wrong_password: 'The setup password is not right.', wrong_code: 'That code is not right, or it is too old.', code_unknown: 'No watch shows these digits. Open the app on the watch again.', push_unknown: 'This browser’s notifications don’t work here.',
 			settings_empty: 'Keep at least one quick reply and one reaction.', disconnect_failed: 'The bridge couldn’t delete its keys, so nothing was changed. Try again soon.', offline: 'No connection to the bridge.', other: 'That didn’t work. Try again.',
 		},
@@ -38,10 +38,10 @@ const TEXT = {
 		link_wait: 'Warte auf dein Handy. Der Code gilt drei Minuten.', link_screen: 'Du brauchst einen zweiten Bildschirm, weil dein Handy den Code scannen muss.',
 		again_title: 'Schon verknüpft?', again_text: 'Lass dir in Signal einen Code in deine „Notiz an mich“ schicken.', number: 'Deine Telefonnummer mit Ländervorwahl', send_code: 'Code schicken',
 		code_sent: 'Falls diese Nummer hier verknüpft ist, steht jetzt ein Code in deiner Notiz an mich.', signin_code: 'Code aus der Notiz an mich', sign_in: 'Anmelden',
-		watch: 'Uhr', watch_text: 'Öffne Signal Pebble auf der Uhr und gib die sechs Ziffern ein, die sie zeigt.', watch_get: 'Uhren-App installieren', watch_code: 'Ziffern auf der Uhr', watch_connect: 'Verbinden',
+		watch: 'Uhr', watch_text: 'Öffne Sigwrist auf der Uhr und gib die sechs Ziffern ein, die sie zeigt.', watch_get: 'Uhren-App installieren', watch_code: 'Ziffern auf der Uhr', watch_connect: 'Verbinden',
 		watch_connected: 'Deine Uhr ist verbunden.', in_app: 'Deine Uhr wird verbunden …', test: 'Testnachricht schicken', test_sent: 'Unterwegs zu deiner Uhr.',
 		phone: 'Handy', android_text: 'Mit der Android-App öffnen sich neue Nachrichten von selbst auf der Uhr.', android_get: 'Android-App herunterladen', android_connect: 'Dieses Handy verbinden', in_browser: 'Im Browser weitermachen',
-		elsewhere: 'Ohne Android kommen die Mitteilungen von Signal wie bisher auf die Uhr. Zum Antworten öffnest du dort Signal Pebble: Die neue Nachricht ist gleich zu sehen.',
+		elsewhere: 'Ohne Android kommen die Mitteilungen von Signal wie bisher auf die Uhr. Zum Antworten öffnest du dort Sigwrist: Die neue Nachricht ist gleich zu sehen.',
 		push: 'Mitteilungen von dieser Seite', push_text: 'Nur für ein Gerät ohne Signal, sonst kommt jede Nachricht doppelt.', push_install: 'Leg diese Seite auf den Home-Bildschirm und öffne sie von dort. Dann kannst du Mitteilungen einschalten.',
 		push_on: 'Einschalten', push_off: 'Ausschalten', push_denied: 'Dein Browser blockiert Mitteilungen dieser Seite.',
 		chats: 'Chats', chats_text: 'Signal verrät gekoppelten Geräten nicht, welche Chats du stummgeschaltet hast. Wähle es deshalb hier. Stumme Chats melden sich nicht und fehlen in der Liste auf der Uhr.', chats_none: 'Chats erscheinen hier mit ihrer ersten neuen Nachricht. Ältere bekommt die Bridge von Signal nicht.',
@@ -52,11 +52,11 @@ const TEXT = {
 		account: 'Konto', connected: 'Die Bridge läuft.', not_connected: 'Der Signal-Teil der Bridge läuft nicht. Er startet von selbst neu.',
 		trust: 'Dieser Server muss deine Nachrichten entschlüsseln, um sie auf der Uhr zu zeigen. Wer ihn betreibt, kann sie lesen.',
 		logout: 'Hier abmelden', logout_others: 'Alle anderen Browser abmelden', logged_out: 'Andere Browser sind abgemeldet.', disconnect: 'Trennen und alles löschen', disconnect_yes: 'Alles löschen', cancel: 'Abbrechen',
-		disconnect_sure: 'Das löscht deine Nachrichten und Schlüssel von dieser Bridge und trennt die Uhr. Entferne danach auch „Signal Pebble“ in Signal unter Gekoppelte Geräte.',
+		disconnect_sure: 'Das löscht deine Nachrichten und Schlüssel von dieser Bridge und trennt die Uhr. Entferne danach auch „Sigwrist“ in Signal unter Gekoppelte Geräte.',
 		remove: 'Entfernen', seen: 'Zuletzt aktiv', unofficial: 'Inoffiziell. Keine Verbindung zu Signal Messenger oder der Signal Foundation.', source: 'Quellcode (AGPL-3.0)',
 		e: {
 			slow_down: 'Zu viele Versuche. Warte ein paar Minuten.', signal_unreachable: 'Signal ist gerade nicht erreichbar. Versuch es bald noch einmal.', link_expired: 'Der Code ist abgelaufen. Lass dir einen neuen zeigen.',
-			link_failed: 'Das Verknüpfen hat nicht geklappt. Versuch es noch einmal.', already_linked: 'Dieses Konto ist schon verknüpft. Melde dich stattdessen mit einem Code an.', user_not_allowed: 'Dieses Konto darf diese Bridge nicht nutzen. Frag, wer sie betreibt, und entferne „Signal Pebble“ aus deinen gekoppelten Geräten.',
+			link_failed: 'Das Verknüpfen hat nicht geklappt. Versuch es noch einmal.', already_linked: 'Dieses Konto ist schon verknüpft. Melde dich stattdessen mit einem Code an.', user_not_allowed: 'Dieses Konto darf diese Bridge nicht nutzen. Frag, wer sie betreibt, und entferne „Sigwrist“ aus deinen gekoppelten Geräten.',
 			wrong_password: 'Das Einrichtungspasswort stimmt nicht.', wrong_code: 'Der Code stimmt nicht oder ist zu alt.', code_unknown: 'Keine Uhr zeigt diese Ziffern. Öffne die App auf der Uhr neu.', push_unknown: 'Mitteilungen dieses Browsers gehen hier nicht.',
 			settings_empty: 'Behalte mindestens eine Schnellantwort und eine Reaktion.', disconnect_failed: 'Die Bridge konnte ihre Schlüssel nicht löschen, deshalb wurde nichts geändert. Versuch es bald noch einmal.', offline: 'Keine Verbindung zur Bridge.', other: 'Das hat nicht geklappt. Versuch es noch einmal.',
 		},
@@ -142,10 +142,10 @@ async function refresh() {
 	$('who').textContent = me.user;
 	show('logout-others', me.sessions > 0);
 	$('state').textContent = t(me.connected ? 'connected' : 'not_connected');
-	show('pbw', !pebble && me.files.includes('signal-pebble.pbw'));
+	show('pbw', !pebble && me.files.includes('sigwrist.pbw'));
 	show('android', android);
 	show('elsewhere', !android);
-	show('apk', !pebble && me.files.includes('signal-pebble.apk'));
+	show('apk', !pebble && me.files.includes('sigwrist.apk'));
 	show('connect-phone', !pebble);
 	show('in-browser', !!pebble);
 	const s = me.settings;
@@ -230,7 +230,7 @@ submit('watch-form', async () => {
 });
 click('connect-phone', async () => {
 	const { code } = await call('POST', 'phone');
-	location.href = `signalpebble://connect?server=${encodeURIComponent(location.origin)}&code=${code}`;
+	location.href = `sigwrist://connect?server=${encodeURIComponent(location.origin)}&code=${code}`;
 });
 click('test', async () => {
 	await call('POST', 'test');

@@ -127,7 +127,7 @@ func (p *Push) deliver(user UserID, in *Incoming) {
 }
 
 func (p *Push) signInAgain(user UserID) {
-	note := pushNote{Title: "Signal Pebble", Body: "Please link Signal again to keep getting messages.", Tag: "sign-in"}
+	note := pushNote{Title: "Sigwrist", Body: "Please link Signal again to keep getting messages.", Tag: "sign-in"}
 	if p.b.store.settings(user).Lang == "de" {
 		note.Body = "Bitte verknüpfe Signal neu, um weiter Nachrichten zu bekommen."
 	}

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stands in for signal-cli, with invented people, to try Signal Pebble without a Signal account.
+// Stands in for signal-cli, with invented people, to try Sigwrist without a Signal account.
 // Linking works by itself two seconds after the code is shown. Say something with: curl 'localhost:8099/say?who=mira&text=Hi'
 // Let every message take 15 seconds with: curl 'localhost:8099/?slow=15'
 'use strict';

@@ -4,7 +4,7 @@
 # 4. Point your reverse proxy at port 8080, see README.md
 services:
   bridge:
-    image: ${IMAGE:-ghcr.io/marclawclaw/signal-pebble:latest}
+    image: ${IMAGE:-ghcr.io/marclawclaw/sigwrist:latest}
     restart: unless-stopped
     ports:
       - "${BIND:-127.0.0.1:8080}:8080"

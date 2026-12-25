@@ -1,4 +1,4 @@
-package org.signalpebble
+package org.sigwrist
 
 import android.Manifest
 import android.app.Notification

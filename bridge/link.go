@@ -20,7 +20,7 @@ import (
 // Afterwards a code sent to their own "Note to Self" is enough.
 
 const (
-	deviceName  = "Signal Pebble"
+	deviceName  = "Sigwrist"
 	linkLife    = 3 * time.Minute
 	maxLinkings = 5 // at the same time, for everybody together
 	codeLife    = 10 * time.Minute
@@ -253,9 +253,9 @@ func (b *Bridge) sendCode(number string) (secret string) {
 }
 
 func (a *Account) sendCode(code string) {
-	text := "Signal Pebble: your sign-in code is " + code[:4] + " " + code[4:] + ". If you didn’t ask for it, ignore this message."
+	text := "Sigwrist: your sign-in code is " + code[:4] + " " + code[4:] + ". If you didn’t ask for it, ignore this message."
 	if a.b.store.settings(a.User).Lang == "de" {
-		text = "Signal Pebble: Dein Anmeldecode ist " + code[:4] + " " + code[4:] + ". Falls du ihn nicht angefordert hast, ignoriere diese Nachricht."
+		text = "Sigwrist: Dein Anmeldecode ist " + code[:4] + " " + code[4:] + ". Falls du ihn nicht angefordert hast, ignoriere diese Nachricht."
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 	defer cancel()

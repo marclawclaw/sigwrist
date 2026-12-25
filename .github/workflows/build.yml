@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
-  REPO: ghcr.io/marclawclaw/signal-pebble
+  REPO: ghcr.io/marclawclaw/sigwrist
 
 jobs:
   test:
@@ -65,8 +65,8 @@ jobs:
         with:
           name: apps
           path: |
-            dist/signal-pebble.pbw
-            dist/signal-pebble.apk
+            dist/sigwrist.pbw
+            dist/sigwrist.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -89,18 +89,18 @@ jobs:
         with:
           name: apps
           path: dist
-      - run: docker build -t signal-pebble .
+      - run: docker build -t sigwrist .
       - name: Does it start?
         run: |
           docker run -d --name bridge --read-only --tmpfs /tmp:exec --cap-drop ALL -v /app/data -e BASE_URL=https://pebble.example.org \
-            -e ALLOWED_ACCOUNTS=+15550100 -e SETUP_PASSWORD=only-for-this-test -e "MASTER_KEY=$(openssl rand -base64 32)" signal-pebble
+            -e ALLOWED_ACCOUNTS=+15550100 -e SETUP_PASSWORD=only-for-this-test -e "MASTER_KEY=$(openssl rand -base64 32)" sigwrist
           for _ in $(seq 20); do docker exec bridge /app/bridge healthcheck && break; sleep 1; done
           docker exec bridge /app/bridge healthcheck || { docker logs bridge; exit 1; }
       - name: Does signal-cli find Signal's native library?
         run: |
           # Making a link code needs the library first, then Signal. Without a network it must fail only for that reason.
           out=$(echo '{"jsonrpc":"2.0","id":1,"method":"startLink"}' | docker run --rm -i --network none --read-only --tmpfs /tmp:exec --cap-drop ALL \
-            signal-pebble sh -c '(cat; sleep 40) | timeout 45 /opt/signal-cli/bin/signal-cli --config /tmp/s jsonRpc' 2>&1 || true)
+            sigwrist sh -c '(cat; sleep 40) | timeout 45 /opt/signal-cli/bin/signal-cli --config /tmp/s jsonRpc' 2>&1 || true)
           echo "$out" | cut -c1-600
           ! echo "$out" | grep -qiE 'UnsatisfiedLink|NoClassDefFound|native library|libsignal_jni'
           echo "$out" | grep -q '"id":1'
@@ -108,7 +108,7 @@ jobs:
         run: |
           opts=$(sed -n 's/^#JAVA_OPTS=//p' deploy/.env.example)
           docker run --rm --network none --read-only --tmpfs /tmp:exec --cap-drop ALL -e "JAVA_OPTS=$opts -XX:+PrintFlagsFinal" \
-            signal-pebble /opt/signal-cli/bin/signal-cli --config /tmp/s --version | grep -E ' MaxHeapSize .* 167772160 '
+            sigwrist /opt/signal-cli/bin/signal-cli --config /tmp/s --version | grep -E ' MaxHeapSize .* 167772160 '
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -116,7 +116,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag signal-pebble "$REPO:${GITHUB_REF_NAME#v}-$ARCH"
+          docker tag sigwrist "$REPO:${GITHUB_REF_NAME#v}-$ARCH"
           docker push -q "$REPO:${GITHUB_REF_NAME#v}-$ARCH"
 
   release:
@@ -142,5 +142,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" signal-pebble.apk signal-pebble.pbw --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Signal Pebble ${GITHUB_REF_NAME#v}" \
-            --notes "Image: \`$REPO:${GITHUB_REF_NAME#v}\`. It brings the watch app and the Android app along: install both from your bridge's web page. \`signal-pebble.pbw\` is for the appstore, it asks for the address of your bridge."
+          gh release create "$GITHUB_REF_NAME" sigwrist.apk sigwrist.pbw --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Sigwrist ${GITHUB_REF_NAME#v}" \
+            --notes "Image: \`$REPO:${GITHUB_REF_NAME#v}\`. It brings the watch app and the Android app along: install both from your bridge's web page. \`sigwrist.pbw\` is for the appstore, it asks for the address of your bridge."

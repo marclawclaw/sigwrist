@@ -1,6 +1,6 @@
 # Privacy
 
-Signal Pebble has no central server. The people who make it receive nothing: no messages, no accounts, no statistics.
+Sigwrist has no central server. The people who make it receive nothing: no messages, no accounts, no statistics.
 
 **The bridge** is a linked device of your Signal account. It decrypts your messages and stores them, so that the watch can show
 them. Whoever runs it can read them and could write as you. Only use a bridge run by yourself or by somebody you trust.
@@ -23,6 +23,6 @@ reached without it.
 - The Pebble app on your phone passes everything between the watch and the bridge.
 - If you switch on notifications on the bridge's web page, they travel encrypted through the push service of your browser.
 
-**Deleting:** tap **Unlink and delete everything** on the bridge's page, then remove *Signal Pebble* in Signal under Linked
+**Deleting:** tap **Unlink and delete everything** on the bridge's page, then remove *Sigwrist* in Signal under Linked
 devices. If you only remove it there, the bridge deletes your messages within about ten minutes, but keeps your number and
 settings for the next time. Removing the app from the watch removes what is stored there.

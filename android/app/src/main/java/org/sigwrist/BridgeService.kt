@@ -1,4 +1,4 @@
-package org.signalpebble
+package org.sigwrist
 
 import android.app.Service
 import android.content.Context
@@ -61,7 +61,7 @@ class BridgeService : Service() {
         link = Link(this)
         notifier = Notifier(this)
         watch = WatchLink(this)
-        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "signalpebble:message")
+        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sigwrist:message")
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0
         ServiceCompat.startForeground(this, 1, notifier.service(), type)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networks)
@@ -180,7 +180,7 @@ class BridgeService : Service() {
     }
 
     companion object {
-        private const val TAG = "signalpebble"
+        private const val TAG = "sigwrist"
         private const val CHECK = "check"
 
         /** The bridge says something every four minutes. Silence for longer means the connection is dead. */

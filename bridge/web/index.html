@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#5a2d82">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Signal Pebble">
-<title>Signal Pebble</title>
+<meta name="apple-mobile-web-app-title" content="Sigwrist">
+<title>Sigwrist</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><img src="/icon-192.png" alt="" width="44" height="44"><h1>Signal Pebble</h1></header>
+<header><img src="/icon-192.png" alt="" width="44" height="44"><h1>Sigwrist</h1></header>
 <main>
 <p id="notice" role="status" hidden></p>
 
@@ -57,7 +57,7 @@
 		<p id="in-app" data-t="in_app" hidden></p>
 		<div id="add-watch">
 			<p data-t="watch_text"></p>
-			<a id="pbw" class="button second" href="/get/signal-pebble.pbw" data-t="watch_get" hidden></a>
+			<a id="pbw" class="button second" href="/get/sigwrist.pbw" data-t="watch_get" hidden></a>
 			<form id="watch-form">
 				<label for="code" data-t="watch_code"></label>
 				<input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" required>
@@ -71,7 +71,7 @@
 		<ul id="phones" class="rows"></ul>
 		<div id="android" hidden>
 			<p data-t="android_text"></p>
-			<a id="apk" class="button second" href="/get/signal-pebble.apk" data-t="android_get" hidden></a>
+			<a id="apk" class="button second" href="/get/sigwrist.apk" data-t="android_get" hidden></a>
 			<button id="connect-phone" data-t="android_connect"></button>
 			<button id="in-browser" class="second" data-t="in_browser" hidden></button>
 		</div>
@@ -120,7 +120,7 @@
 	</section>
 </div>
 </main>
-<footer><span data-t="unofficial"></span> <a href="https://github.com/marclawclaw/signal-pebble" data-t="source"></a></footer>
+<footer><span data-t="unofficial"></span> <a href="https://github.com/marclawclaw/sigwrist" data-t="source"></a></footer>
 <script src="/app.js"></script>
 </body>
 </html>

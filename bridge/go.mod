@@ -1,4 +1,4 @@
-module github.com/marclawclaw/signal-pebble/bridge
+module github.com/marclawclaw/sigwrist/bridge
 
 go 1.27.4
 

@@ -736,7 +736,7 @@ func (b *Bridge) webTest(w http.ResponseWriter, _ *http.Request, _ *Device, a *A
 		return userError("slow_down")
 	}
 	s := b.store.settings(a.User)
-	in := &Incoming{Chat: testChat, ChatName: "Signal Pebble", DM: true, Sender: "Signal Pebble", Text: "This is a test. Reply if you like, nobody will get it.",
+	in := &Incoming{Chat: testChat, ChatName: "Sigwrist", DM: true, Sender: "Sigwrist", Text: "This is a test. Reply if you like, nobody will get it.",
 		At: now(), Popup: s.Popups, Quick: s.Quick, Reactions: s.Reactions}
 	if s.Lang == "de" {
 		in.Text = "Das ist ein Test. Antworte ruhig, es geht an niemanden."

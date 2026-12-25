@@ -891,8 +891,8 @@ func TestDownload(t *testing.T) {
 	z := zip.NewWriter(&app)
 	_, _ = must(z.Create("pebble-js-app.js")).Write([]byte("x='" + serverPlaceholder + "'"))
 	_ = z.Close()
-	_ = os.WriteFile(filepath.Join(w.cfg.Downloads, "signal-pebble.pbw"), app.Bytes(), 0o600)
-	_ = os.WriteFile(filepath.Join(w.cfg.Downloads, "signal-pebble.apk"), []byte("apk"), 0o600)
+	_ = os.WriteFile(filepath.Join(w.cfg.Downloads, "sigwrist.pbw"), app.Bytes(), 0o600)
+	_ = os.WriteFile(filepath.Join(w.cfg.Downloads, "sigwrist.apk"), []byte("apk"), 0o600)
 	get := func(name string) []byte {
 		res := must(http.Get(w.url + "/get/" + name))
 		defer res.Body.Close()
@@ -902,13 +902,13 @@ func TestDownload(t *testing.T) {
 		return must(io.ReadAll(res.Body))
 	}
 	for range 2 {
-		got := get("signal-pebble.pbw")
+		got := get("sigwrist.pbw")
 		z := must(zip.NewReader(bytes.NewReader(got), int64(len(got))))
 		if js := string(must(io.ReadAll(must(z.File[0].Open())))); js != "x='http://bridge.test'" {
 			t.Fatal(js)
 		}
 	}
-	if string(get("signal-pebble.apk")) != "apk" {
+	if string(get("sigwrist.apk")) != "apk" {
 		t.Fatal("wrong file")
 	}
 }

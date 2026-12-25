@@ -1,7 +1,7 @@
-Signal Pebble
-Copyright (C) 2026 the Signal Pebble contributors
+Sigwrist
+Copyright (C) 2026 the Sigwrist contributors
 
-Signal Pebble is based on Wristrix, https://github.com/gymnae/wristrix
+Sigwrist is based on Wristrix, https://github.com/gymnae/wristrix
 Copyright (C) gymnae and the Wristrix contributors
 Changed since December 2026 to work with Signal instead of Matrix. The changes are in the git history.
 

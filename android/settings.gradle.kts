@@ -1,5 +1,5 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-rootProject.name = "signalpebble"
+rootProject.name = "sigwrist"
 include(":app")
 if (System.getenv("FAKE_PEBBLE") != null) include(":fakepebble")

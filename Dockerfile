@@ -26,12 +26,12 @@ RUN mkdir /native; [ "$(uname -m)" = aarch64 ] || exit 0; set -eu; \
 	nm -D --defined-only /native/libsignal_jni.so | grep -q Java_org_signal_libsignal
 
 FROM eclipse-temurin:25-jre
-LABEL org.opencontainers.image.source=https://github.com/marclawclaw/signal-pebble org.opencontainers.image.licenses=AGPL-3.0-only
+LABEL org.opencontainers.image.source=https://github.com/marclawclaw/sigwrist org.opencontainers.image.licenses=AGPL-3.0-only
 RUN useradd --uid 10001 --no-create-home --home-dir /app bridge && install -d -o bridge -g bridge -m 700 /app/data
 COPY --from=signal /signal-cli /opt/signal-cli
 COPY --from=libsignal /native/ /usr/lib/
 COPY --from=build /bridge /app/bridge
-COPY dist/signal-pebble.pbw dist/signal-pebble.apk /app/downloads/
+COPY dist/sigwrist.pbw dist/sigwrist.apk /app/downloads/
 COPY LICENSE NOTICE /app/
 COPY licenses /app/licenses
 ENV SIGNAL_CLI=/opt/signal-cli/bin/signal-cli

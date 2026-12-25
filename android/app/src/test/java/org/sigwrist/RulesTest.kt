@@ -1,4 +1,4 @@
-package org.signalpebble
+package org.sigwrist
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

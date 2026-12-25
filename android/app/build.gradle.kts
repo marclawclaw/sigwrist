@@ -1,10 +1,10 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "org.signalpebble"
+    namespace = "org.sigwrist"
     compileSdk = 37
     defaultConfig {
-        applicationId = "org.signalpebble"
+        applicationId = "org.sigwrist"
         minSdk = 26
         targetSdk = 36
         // 1.2.3 becomes 10203: phones only accept rising numbers
@@ -19,7 +19,7 @@ android {
         signingConfigs.create("own") {
             storeFile = file(key)
             storePassword = System.getenv("SIGNING_PASSWORD")
-            keyAlias = "signalpebble"
+            keyAlias = "signalpebble" // the first name of this app; the key was made with it
             keyPassword = System.getenv("SIGNING_PASSWORD")
         }
     }

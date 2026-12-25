@@ -2,9 +2,9 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "org.signalpebble.fake"
+    namespace = "org.sigwrist.fake"
     compileSdk = 37
-    defaultConfig { applicationId = "org.signalpebble.fake"; minSdk = 26; targetSdk = 36 }
+    defaultConfig { applicationId = "org.sigwrist.fake"; minSdk = 26; targetSdk = 36 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 

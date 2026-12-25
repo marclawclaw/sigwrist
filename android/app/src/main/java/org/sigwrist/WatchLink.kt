@@ -1,4 +1,4 @@
-package org.signalpebble
+package org.sigwrist
 
 import android.content.Context
 import io.rebble.pebblekit2.client.DefaultPebbleInfoRetriever

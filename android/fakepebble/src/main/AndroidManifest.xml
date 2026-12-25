@@ -4,8 +4,8 @@
         <service android:name=".Sender" android:exported="true">
             <intent-filter><action android:name="io.rebble.pebblekit2.SEND_DATA_TO_WATCH" /></intent-filter>
         </service>
-        <provider android:name=".Info" android:authorities="org.signalpebble.fake.pebblekit" android:exported="true" />
-        <!-- adb shell am broadcast -n org.signalpebble.fake/.Control (extra "watch": none, face, other or ours) -->
+        <provider android:name=".Info" android:authorities="org.sigwrist.fake.pebblekit" android:exported="true" />
+        <!-- adb shell am broadcast -n org.sigwrist.fake/.Control (extra "watch": none, face, other or ours) -->
         <receiver android:name=".Control" android:exported="true" />
     </application>
 </manifest>

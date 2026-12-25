@@ -1,5 +1,5 @@
 {
-  "name": "signal-pebble",
+  "name": "sigwrist",
   "author": "marclawclaw",
   "version": "0.1.0",
   "description": "Signal messages on your Pebble: read, speak a reply, react.",
@@ -12,7 +12,7 @@
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Signal Pebble",
+    "displayName": "Sigwrist",
     "uuid": "acb94093-68c2-4255-b87e-0c3da71dfeae",
     "sdkVersion": "3",
     "enableMultiJS": true,

@@ -1,4 +1,4 @@
-package org.signalpebble.fake
+package org.sigwrist.fake
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -46,7 +46,7 @@ class Info : BasePebbleKitProvider() {
         ))
     }
 
-    override fun getActiveApp(watch: WatchIdentifier) = org.signalpebble.fake.watch.map {
+    override fun getActiveApp(watch: WatchIdentifier) = org.sigwrist.fake.watch.map {
         mapOf<String, Any?>(
             ActiveApp.ID to if (it == "ours") OURS else "11111111-1111-1111-1111-111111111111", ActiveApp.NAME to it,
             ActiveApp.TYPE to if (it == "face") ActiveApp.TYPE_VALUE_WATCHFACE else ActiveApp.TYPE_VALUE_WATCHAPP,

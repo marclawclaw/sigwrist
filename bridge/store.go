@@ -76,6 +76,7 @@ func hashToken(token string) string {
 
 // derive makes an independent key from the master key.
 func (s *Store) derive(purpose string) []byte {
+	// The first name of this app. It has to stay: with another text, nothing stored before can be read any more
 	k, err := hkdf.Key(sha256.New, s.key, nil, "signal-pebble/"+purpose, 32)
 	if err != nil {
 		panic(err)

@@ -1,4 +1,4 @@
-package org.signalpebble
+package org.sigwrist
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -75,7 +75,7 @@ class MainActivity : Activity() {
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun onLink(intent: Intent) {
-        val uri = intent.data?.takeIf { it.scheme == "signalpebble" } ?: return
+        val uri = intent.data?.takeIf { it.scheme == "sigwrist" } ?: return
         val server = uri.getQueryParameter("server")?.trimEnd('/') ?: return
         val code = uri.getQueryParameter("code") ?: return
         val host = server.toUri().host ?: return
