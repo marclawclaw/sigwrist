@@ -78,7 +78,7 @@ jobs:
           - { arch: amd64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -93,8 +93,16 @@ jobs:
         run: |
           docker run -d --name bridge --read-only --tmpfs /tmp:exec --cap-drop ALL -v /app/data -e BASE_URL=https://pebble.example.org \
             -e ALLOWED_ACCOUNTS=+15550100 -e SETUP_PASSWORD=only-for-this-test -e "MASTER_KEY=$(openssl rand -base64 32)" signal-pebble
-          for _ in $(seq 20); do docker exec bridge /app/bridge healthcheck && exit; sleep 1; done
-          docker logs bridge; exit 1
+          for _ in $(seq 20); do docker exec bridge /app/bridge healthcheck && break; sleep 1; done
+          docker exec bridge /app/bridge healthcheck || { docker logs bridge; exit 1; }
+      - name: Does signal-cli find Signal's native library?
+        run: |
+          # Making a link code needs the library first, then Signal. Without a network it must fail only for that reason.
+          out=$(echo '{"jsonrpc":"2.0","id":1,"method":"startLink"}' | docker run --rm -i --network none --read-only --tmpfs /tmp:exec --cap-drop ALL \
+            signal-pebble sh -c '(cat; sleep 40) | timeout 45 /opt/signal-cli/bin/signal-cli --config /tmp/s jsonRpc' 2>&1 || true)
+          echo "$out" | cut -c1-600
+          ! echo "$out" | grep -qiE 'UnsatisfiedLink|NoClassDefFound|native library|libsignal_jni'
+          echo "$out" | grep -q '"id":1'
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
         env:

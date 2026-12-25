@@ -12,10 +12,22 @@ ARG SIGNAL_CLI=0.14.11 SIGNAL_CLI_SHA256=8653c5eb2b6ca7ba7561a198142b5534b7aa082
 ADD --checksum=sha256:$SIGNAL_CLI_SHA256 https://github.com/AsamK/signal-cli/releases/download/v$SIGNAL_CLI/signal-cli-$SIGNAL_CLI.tar.gz /signal-cli.tar.gz
 RUN mkdir /signal-cli && tar -xzf /signal-cli.tar.gz -C /signal-cli --strip-components=1
 
+# signal-cli brings Signal's native library for amd64 only. For arm64, such as a Raspberry Pi, it is built from Signal's
+# source, in the version signal-cli wants. On an old Debian, so that it runs with whatever the image below has.
+FROM rust:1.98.1-bookworm AS libsignal
+COPY --from=signal /signal-cli/lib /signal-cli
+RUN mkdir /native; [ "$(uname -m)" = aarch64 ] || exit 0; set -eu; \
+	apt-get update; apt-get install -y --no-install-recommends clang libclang-dev cmake make protobuf-compiler git; \
+	version=$(basename /signal-cli/libsignal-client-*.jar .jar); \
+	git clone -q --depth 1 --branch "v${version#libsignal-client-}" https://github.com/signalapp/libsignal.git /src; cd /src; \
+	RUSTFLAGS="--cfg aes_armv8 --cfg tokio_unstable" cargo build --locked --release -p libsignal-jni --features log/release_max_level_info; \
+	strip --strip-unneeded -o /native/libsignal_jni.so target/release/libsignal_jni.so
+
 FROM eclipse-temurin:25-jre
 LABEL org.opencontainers.image.source=https://github.com/marclawclaw/signal-pebble org.opencontainers.image.licenses=AGPL-3.0-only
 RUN useradd --uid 10001 --no-create-home --home-dir /app bridge && install -d -o bridge -g bridge -m 700 /app/data
 COPY --from=signal /signal-cli /opt/signal-cli
+COPY --from=libsignal /native/ /usr/lib/
 COPY --from=build /bridge /app/bridge
 COPY dist/signal-pebble.pbw dist/signal-pebble.apk /app/downloads/
 COPY LICENSE NOTICE /app/
