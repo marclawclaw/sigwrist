@@ -99,7 +99,8 @@ bridge's log.
    Settings → Linked devices → **Link new device** and scan it. Choose not to transfer messages.
 2. Open the same address on your phone and sign in with the setup password and a code, which arrives in your own **Note to Self** chat.
 3. Tap **Install the watch app** and choose the Pebble app. That copy knows the address of your bridge. Open it on the watch
-   and type the six digits it shows into the page.
+   and type the six digits it shows into the page. You can also get the watch app from the [Pebble appstore](https://apps.repebble.com/1d8486d1b02c4333a771f634):
+   then first enter the address of your bridge in its settings in the Pebble app.
 4. Android: install the Android app from the page, or [with Obtainium](#android-app-with-obtainium), and tap **Connect this phone**. Allow it to run in the background. Then
    mute Signal in the Pebble app's notification settings, or every message shows up twice on the watch.
 5. Tap **Send a test message**.
@@ -124,7 +125,7 @@ new versions. With Obtainium on your phone, tap this there:
 If you installed the app from your bridge before, you can add it to Obtainium in the same way and stay connected, as long as the
 bridge uses the ready-made image. Update the bridge first, then the app.
 
-Obtainium only looks after the Android app. The watch app comes from your bridge's page.
+Obtainium only looks after the Android app. The watch app comes from your bridge's page or the Pebble appstore.
 
 To check that the app is genuine, copy this and paste it into [AppVerifier](https://github.com/soupslurpr/AppVerifier):
 
@@ -248,7 +249,7 @@ also follows Wristrix has its tags too, with the same names.
 **Update the bridge first,** then put the watch app in the store: a new watch app may need something that older bridges
 don't have.
 
-**The Pebble appstore** gets the same `sigwrist.pbw` as the GitHub release. Never upload one that you got from a bridge: it
+**[The Pebble appstore](https://apps.repebble.com/1d8486d1b02c4333a771f634)** gets the same `sigwrist.pbw` as the GitHub release. Never upload one that you got from a bridge: it
 has the address of that bridge in it. Texts and pictures are in [store/](store/listing.md). After `pebble login`, in `watch/`:
 
 ```sh
