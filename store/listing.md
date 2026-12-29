@@ -27,7 +27,7 @@ Hold one button and speak: your reply is sent. Or pick a quick reply, or react w
 • What you read on the watch is read on your phone
 • English and German
 
-On Android, a new message opens the chat on the watch by itself. That needs a second app, which your bridge gives you. On iPhone, open Sigwrist to answer.
+On Android, a new message opens the chat on the watch by itself. That needs a second app on your phone, which is not on Google Play: get it from your bridge or from GitHub. On iPhone, open Sigwrist to answer.
 
 The bridge decrypts and stores your messages to show them on the watch. Whoever runs it can read them, so only use your own or one run by somebody you trust. No ads, no tracking, open source. Privacy: https://github.com/marclawclaw/sigwrist/blob/main/PRIVACY.md
 
