@@ -14,11 +14,11 @@ const TEXT = {
 		elsewhere: 'Without Android, Signal’s own notifications reach your watch as before. Open Sigwrist there to answer: the new message is in front.',
 		push: 'Notifications from this page', push_text: 'Only for a device without Signal, or you get every message twice.', push_install: 'Add this page to your Home Screen and open it from there. Then you can turn on notifications.',
 		push_on: 'Turn on', push_off: 'Turn off', push_denied: 'Your browser blocks notifications for this page.',
-		chats: 'Chats', chats_text: 'Signal doesn’t tell linked devices which chats you muted, so choose it here. Muted chats don’t notify and are not in the list on the watch.', chats_none: 'Chats appear here with their first new message. Signal gives no older ones to this bridge.',
-		normal: 'Normal', favourite: 'Favourite', muted: 'Muted',
-		settings: 'Settings', popups: 'Open new messages on the watch (Android)', favourites: 'Favourites at the top of the list',
+		chats: 'Chats', chats_text: 'Muted and pinned chats are taken from Signal on your phone. Choose something else here to override that on the watch. It changes nothing in Signal.', chats_none: 'Chats appear here with their first new message. Signal gives no older ones to this bridge.',
+		synced: 'As in Signal', normal: 'Normal', favourite: 'Favourite', muted: 'Muted & Hidden', overridden: 'Overridden', in_signal: 'In Signal: ', signal_normal: 'normal', signal_pinned: 'pinned', signal_muted: 'muted', signal_until: 'muted until ', undo: 'Undo',
+		settings: 'Settings', popups: 'Open new messages on the watch (Android)', favourites: 'Favourites and pinned chats at the top of the list',
 		groups: 'Groups notify', groups_pause: 'Once, then after five quiet minutes', groups_all: 'For every message', groups_mentions: 'Only for mentions and replies to me',
-		favourite_alerts: 'Favourite groups notify for every message', quick: 'Quick replies, one on each line', reactions: 'Reactions, with spaces between', language: 'Language', save: 'Save', saved: 'Saved.',
+		favourite_alerts: 'Groups chosen as a favourite here notify for every message', quick: 'Quick replies, one on each line', reactions: 'Reactions, with spaces between', language: 'Language', save: 'Save', saved: 'Saved.',
 		account: 'Account', connected: 'The bridge is running.', not_connected: 'The bridge’s Signal part is not running. It starts again by itself.',
 		trust: 'This server has to decrypt your messages to show them on a watch. Whoever runs it can read them.',
 		logout: 'Sign out here', logout_others: 'Sign out all other browsers', logged_out: 'Other browsers are signed out.', disconnect: 'Unlink and delete everything', disconnect_yes: 'Delete everything', cancel: 'Cancel',
@@ -44,11 +44,11 @@ const TEXT = {
 		elsewhere: 'Ohne Android kommen die Mitteilungen von Signal wie bisher auf die Uhr. Zum Antworten öffnest du dort Sigwrist: Die neue Nachricht ist gleich zu sehen.',
 		push: 'Mitteilungen von dieser Seite', push_text: 'Nur für ein Gerät ohne Signal, sonst kommt jede Nachricht doppelt.', push_install: 'Leg diese Seite auf den Home-Bildschirm und öffne sie von dort. Dann kannst du Mitteilungen einschalten.',
 		push_on: 'Einschalten', push_off: 'Ausschalten', push_denied: 'Dein Browser blockiert Mitteilungen dieser Seite.',
-		chats: 'Chats', chats_text: 'Signal verrät gekoppelten Geräten nicht, welche Chats du stummgeschaltet hast. Wähle es deshalb hier. Stumme Chats melden sich nicht und fehlen in der Liste auf der Uhr.', chats_none: 'Chats erscheinen hier mit ihrer ersten neuen Nachricht. Ältere bekommt die Bridge von Signal nicht.',
-		normal: 'Normal', favourite: 'Favorit', muted: 'Stumm',
-		settings: 'Einstellungen', popups: 'Neue Nachrichten auf der Uhr öffnen (Android)', favourites: 'Favoriten oben in der Liste',
+		chats: 'Chats', chats_text: 'Stumme und angeheftete Chats werden von Signal auf deinem Telefon übernommen. Wähle hier etwas anderes, wenn es auf der Uhr anders sein soll. In Signal ändert das nichts.', chats_none: 'Chats erscheinen hier mit ihrer ersten neuen Nachricht. Ältere bekommt die Bridge von Signal nicht.',
+		synced: 'Wie in Signal', normal: 'Normal', favourite: 'Favorit', muted: 'Stumm & ausgeblendet', overridden: 'Abweichend', in_signal: 'In Signal: ', signal_normal: 'normal', signal_pinned: 'angeheftet', signal_muted: 'stumm', signal_until: 'stumm bis ', undo: 'Rückgängig',
+		settings: 'Einstellungen', popups: 'Neue Nachrichten auf der Uhr öffnen (Android)', favourites: 'Favoriten und angeheftete Chats oben in der Liste',
 		groups: 'Gruppen melden sich', groups_pause: 'Einmal, dann nach fünf ruhigen Minuten', groups_all: 'Bei jeder Nachricht', groups_mentions: 'Nur bei Erwähnungen und Antworten an mich',
-		favourite_alerts: 'Favorisierte Gruppen melden sich bei jeder Nachricht', quick: 'Schnellantworten, eine pro Zeile', reactions: 'Reaktionen, mit Leerzeichen dazwischen', language: 'Sprache', save: 'Speichern', saved: 'Gespeichert.',
+		favourite_alerts: 'Gruppen, die hier Favorit sind, melden sich bei jeder Nachricht', quick: 'Schnellantworten, eine pro Zeile', reactions: 'Reaktionen, mit Leerzeichen dazwischen', language: 'Sprache', save: 'Speichern', saved: 'Gespeichert.',
 		account: 'Konto', connected: 'Die Bridge läuft.', not_connected: 'Der Signal-Teil der Bridge läuft nicht. Er startet von selbst neu.',
 		trust: 'Dieser Server muss deine Nachrichten entschlüsseln, um sie auf der Uhr zu zeigen. Wer ihn betreibt, kann sie lesen.',
 		logout: 'Hier abmelden', logout_others: 'Alle anderen Browser abmelden', logged_out: 'Andere Browser sind abgemeldet.', disconnect: 'Trennen und alles löschen', disconnect_yes: 'Alles löschen', cancel: 'Abbrechen',
@@ -82,9 +82,9 @@ function translate() {
 }
 
 let noticeTimer;
-function notice(text) {
+function notice(text, ...more) {
 	clearTimeout(noticeTimer);
-	$('notice').textContent = text;
+	$('notice').replaceChildren(text, ...more);
 	show('notice', true);
 	noticeTimer = setTimeout(show, 8000, 'notice', false);
 }
@@ -175,14 +175,39 @@ function devices(list, kind) {
 async function showChats() {
 	const { chats } = await call('GET', 'chats');
 	if (!chats.length) return $('chats').replaceChildren(row(t('chats_none'), '', ''));
-	$('chats').replaceChildren(...chats.map(c => {
-		const choice = document.createElement('select');
-		choice.ariaLabel = c.name;
-		choice.append(...['normal', 'favourite', 'muted'].map(value => new Option(t(value), value)));
-		choice.value = c.muted ? 'muted' : c.favourite ? 'favourite' : 'normal';
-		choice.onchange = () => attempt(() => call('POST', 'chats/' + c.id, { favourite: choice.value === 'favourite', muted: choice.value === 'muted' }), choice);
-		return row(c.name, '', choice);
-	}));
+	$('chats').replaceChildren(...chats.map(chatRow));
+}
+
+function inSignal({ muted, until, pinned }) {
+	const day = new Date(until).toDateString() !== new Date().toDateString();
+	const said = [pinned && t('signal_pinned'), muted && (until ? t('signal_until') + new Date(until).toLocaleString(lang, { dateStyle: day ? 'medium' : undefined, timeStyle: 'short' }) : t('signal_muted'))];
+	return t('in_signal') + (said.filter(Boolean).join(', ') || t('signal_normal'));
+}
+
+function chatRow(c) {
+	const choice = document.createElement('select');
+	choice.ariaLabel = c.name;
+	choice.append(...['', 'normal', 'favourite', 'muted'].map(value => new Option(t(value || 'synced'), value)));
+	choice.value = c.choice;
+	const li = row(c.name, c.signal ? inSignal(c.signal) : '', choice);
+	if (c.choice) li.firstChild.append(Object.assign(document.createElement('small'), { className: 'overridden', textContent: t('overridden') }));
+	const choose = async value => {
+		const next = await call('POST', 'chats/' + c.id, { choice: value }).then(() => chatRow({ ...c, choice: value }), err => { choice.value = c.choice; throw err; });
+		li.replaceWith(next);
+		return next;
+	};
+	// Saved at once, and easily changed by accident while scrolling
+	choice.onchange = () => attempt(async () => {
+		const now = await choose(choice.value);
+		const undo = Object.assign(document.createElement('button'), { textContent: t('undo') });
+		undo.onclick = () => attempt(async () => {
+			await call('POST', 'chats/' + c.id, { choice: c.choice });
+			now.replaceWith(chatRow(c));
+			show('notice', false);
+		}, undo);
+		notice(`${c.name}: ${t(choice.value || 'synced')} `, undo);
+	}, choice);
+	return li;
 }
 
 // --- signing in ---

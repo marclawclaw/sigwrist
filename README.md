@@ -138,8 +138,11 @@ org.sigwrist
 
 ### On the watch
 
-The list starts with your favourites, then come the most recent chats. Signal doesn't tell linked devices which chats you
-muted, so you choose favourites and muted chats on the bridge's page. Muted chats don't notify and are not in the list.
+The list starts with your favourites and the chats you pinned in Signal, then come the most recent ones. Chats you muted in
+Signal don't notify here either. Mentions and replies to you in a muted group do, unless you turned that off in Signal.
+
+On the bridge's page you can override this for each chat: **Normal**, **Favourite**, or **Muted & Hidden**, which also takes it
+off the list on the watch. **Overridden** marks these chats. That changes nothing in Signal, and **As in Signal** undoes it.
 
 **Groups** notify once and are then quiet for five minutes, or until you read them. Mentions and replies to you always notify.
 You can change this on the page.
@@ -232,7 +235,7 @@ GitHub tests and builds every change. To publish, raise `version` in `watch/pack
 green, and push a tag with the same number:
 
 ```sh
-git push origin main:refs/tags/v0.1.0
+git push origin main:refs/tags/v0.1.1
 ```
 
 That makes the image, and a release with `sigwrist.apk` and `sigwrist.pbw`. Don't use `git push --tags`: a clone that
@@ -253,7 +256,7 @@ don't have.
 has the address of that bridge in it. Texts and pictures are in [store/](store/listing.md). After `pebble login`, in `watch/`:
 
 ```sh
-gh release download v0.1.0 --repo marclawclaw/sigwrist --pattern sigwrist.pbw --dir ../dist --clobber
+gh release download v0.1.1 --repo marclawclaw/sigwrist --pattern sigwrist.pbw --dir ../dist --clobber
 
 # The first time. This is public at once, even without --is-published.
 pebble publish --non-interactive --pbw ../dist/sigwrist.pbw --category notifications \

@@ -424,11 +424,16 @@ func (b *Bridge) routes() http.Handler {
 		if err != nil {
 			return err
 		}
-		in, err := body[struct{ Favourite, Muted bool }](r)
+		in, err := body[struct{ Choice string }](r)
 		if err != nil {
 			return err
 		}
-		if err = a.chats.choose(chat, in.Favourite, in.Muted); err == nil {
+		switch in.Choice {
+		case asInSignal, choiceNormal, choiceFavourite, choiceMuted:
+		default:
+			return userError("bad_request")
+		}
+		if err = a.chats.choose(chat, in.Choice); err == nil {
 			a.tell("chat", chat)
 			reply(w, map[string]bool{"ok": true})
 		}
@@ -805,12 +810,19 @@ func (a *Account) chatView(handle int64, chat ChatID) (*ChatView, error) {
 	return &ChatView{ID: handle, Name: a.name(info), DM: isDM(chat), Unread: info.Unread > 0, Messages: msgs, Quick: s.Quick, Reactions: s.Reactions}, nil
 }
 
-// Choice is a chat on the web page, where people pick favourites and mute.
+// Choice is a chat on the web page, where people can override how it is in Signal.
 type Choice struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Favourite bool   `json:"favourite"`
-	Muted     bool   `json:"muted"`
+	ID     int64   `json:"id"`
+	Name   string  `json:"name"`
+	Choice string  `json:"choice"`
+	Signal *Synced `json:"signal"` // null if it is not known
+}
+
+// Synced is how a chat is in Signal.
+type Synced struct {
+	Pinned bool  `json:"pinned"`
+	Muted  bool  `json:"muted"`
+	Until  int64 `json:"until"` // when it is no longer muted, 0 for never
 }
 
 func (a *Account) choices() ([]Choice, error) {
@@ -827,7 +839,14 @@ func (a *Account) choices() ([]Choice, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Choice{handle, a.name(i), i.Favourite, i.Muted})
+		c := Choice{ID: handle, Name: a.name(i), Choice: i.Choice}
+		if p := i.Phone; p != nil {
+			c.Signal = &Synced{Pinned: p.Pinned, Muted: p.muted()}
+			if c.Signal.Muted && p.MutedUntil < now()+10*365*24*time.Hour.Milliseconds() {
+				c.Signal.Until = p.MutedUntil
+			}
+		}
+		out = append(out, c)
 	}
 	return out, nil
 }
@@ -855,7 +874,7 @@ func (b *Bridge) apiOpen(w http.ResponseWriter, r *http.Request, a *Account) err
 		if err != nil {
 			continue
 		}
-		if info, err := a.chats.info(room); err != nil || info.Muted || info.Hidden || info.Unread == 0 {
+		if info, err := a.chats.info(room); err != nil || info.off() || info.Unread == 0 {
 			continue // read in the meantime
 		}
 		if view, err := a.chatView(alerts[i].Chat, room); err == nil {

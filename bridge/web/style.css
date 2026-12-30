@@ -21,5 +21,7 @@ button:disabled { opacity: .5; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .rows small { display: block; color: var(--soft); }
+.rows .overridden { color: var(--warm); font-weight: 600; }
 .rows button, .rows select { width: auto; margin: 0; flex: none; padding: .4rem .6rem; }
 #notice { position: sticky; top: .5rem; z-index: 1; background: var(--ink); color: var(--page); padding: .75rem 1rem; border-radius: 4px; }
+#notice button { display: inline; width: auto; margin: 0 0 0 .5rem; padding: .2rem .6rem; background: none; border-color: currentColor; color: inherit; }

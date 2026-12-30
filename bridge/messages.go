@@ -127,7 +127,7 @@ func shorten(s string, runes int) string {
 const maxFavourites = 10
 
 // chatList lists the most recent chats, newest first. Favourites come before them, unless somebody prefers
-// to have them in between. Muted, archived and blocked chats are left out.
+// to have them in between. Archived and blocked chats are left out, and those hidden on the web page.
 func (a *Account) chatList(limit int) ([]Chat, error) {
 	infos, err := a.chats.recent()
 	if err != nil {
@@ -136,8 +136,8 @@ func (a *Account) chatList(limit int) ([]Chat, error) {
 	s := a.b.store.settings(a.User)
 	favourites, recent := []Chat{}, []Chat{}
 	for _, i := range infos {
-		first := i.Favourite && s.Favourites && len(favourites) < maxFavourites
-		if !first && len(recent) == limit || i.Muted || i.Hidden {
+		first := i.first() && s.Favourites && len(favourites) < maxFavourites
+		if !first && len(recent) == limit || i.off() {
 			continue
 		}
 		c, err := a.chat(i, s.Lang)
@@ -214,7 +214,7 @@ func (a *Account) original(chat ChatID, msg int64) (*Message, error) {
 func (a *Account) unread() (n int) {
 	infos, _ := a.chats.recent()
 	for _, i := range infos {
-		if i.Unread > 0 && !i.Muted && !i.Hidden {
+		if i.Unread > 0 && !i.off() && !i.quiet() {
 			n++
 		}
 	}

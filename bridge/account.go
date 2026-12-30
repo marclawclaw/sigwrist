@@ -36,6 +36,11 @@ type Account struct {
 
 	alerting sync.Mutex   // one alert at a time, as each decides whether the next one is due
 	hushedAt atomic.Int64 // when a message last came in without a notification, see hushed
+
+	phoneMu     sync.Mutex // for what phone read last
+	phoneChats  map[ChatID]phoneChat
+	phoneRead   time.Time
+	phoneFailed bool
 }
 
 func (b *Bridge) dbPath(user UserID) string {
@@ -50,6 +55,7 @@ func (b *Bridge) newAccount(user UserID) (*Account, error) {
 	a := &Account{User: user, number: b.store.getKV("number/" + string(user)), b: b, chats: chats,
 		log: b.log.With().Str("user", string(user)).Logger(), refreshed: make(chan struct{}, 1), sends: map[string]*sending{}}
 	a.ctx, a.end = context.WithCancel(b.ctx)
+	chats.phone = a.phone
 	return a, chats.meet(string(user), a.number, "")
 }
 
@@ -442,7 +448,9 @@ func (a *Account) entryOf(chat ChatID, sender string, m *signalMessage, name fun
 		e.QuoteAt, e.QuoteAuthor = q.ID, a.chats.whoIs(q.AuthorUUID, q.AuthorNumber)
 		e.QuoteText, _ = styled(q.Text, nil, q.Mentions, name)
 		e.QuoteText = shorten(e.QuoteText, 1000)
-		e.Mention = e.Mention || e.QuoteAuthor == string(a.User)
+		if !e.Mention && e.QuoteAuthor == string(a.User) {
+			e.Mention, e.Reply = true, true
+		}
 	}
 	for i, f := range m.Attachments {
 		major, _, _ := strings.Cut(f.ContentType, "/")
@@ -585,7 +593,7 @@ const groupPause = 5 * time.Minute
 func (a *Account) hushed(info *ChatInfo, handle int64, mention bool) (bool, error) {
 	s := a.b.store.settings(a.User)
 	_, group := info.ID.group()
-	if mention || !group || s.Groups == groupsAll || s.FavouriteAlerts && info.Favourite {
+	if mention || !group || s.Groups == groupsAll || s.FavouriteAlerts && info.Choice == choiceFavourite {
 		return false, nil
 	}
 	if s.Groups == groupsMentions {
@@ -604,12 +612,24 @@ func (a *Account) hushed(info *ChatInfo, handle int64, mention bool) (bool, erro
 	return !e.Read, nil
 }
 
+// passesMute says whether a message notifies although its chat is muted in Signal: a mention or a reply to the
+// person in a group, unless they turned that off in Signal.
+func passesMute(info *ChatInfo, e *Entry) bool {
+	if _, group := info.ID.group(); !group || !e.Mention {
+		return false
+	}
+	if e.Reply {
+		return info.Phone.Replies
+	}
+	return info.Phone.Mentions
+}
+
 // alert queues a notification for every way this person can be reached.
 func (a *Account) alert(e *Entry) {
 	a.alerting.Lock()
 	defer a.alerting.Unlock()
 	info, err := a.chats.info(e.Chat)
-	if err != nil || info.Muted || info.Hidden {
+	if err != nil || info.off() || info.quiet() && !passesMute(info, e) {
 		return
 	}
 	handle, err := a.b.store.chatHandle(a.User, e.Chat)

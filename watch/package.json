@@ -1,7 +1,7 @@
 {
   "name": "sigwrist",
   "author": "marclawclaw",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Signal messages on your Pebble: read, speak a reply, react.",
   "keywords": [
     "pebble-app",

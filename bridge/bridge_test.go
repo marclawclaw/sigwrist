@@ -518,7 +518,7 @@ func TestGroupsNotify(t *testing.T) {
 	expect("the mention", 2)
 	w.says(clara, at+3, `"message":"Yes","quote":{"id":5,"authorUuid":"`+anna+`","text":"?"},`+inGroup())
 	expect("the reply", 3)
-	if err := w.anna().chats.choose(groupChat(family), false, true); err != nil {
+	if err := w.anna().chats.choose(groupChat(family), choiceMuted); err != nil {
 		t.Fatal(err)
 	}
 	w.says(clara, at+4, `"message":"\ufffc","mentions":[{"uuid":"`+anna+`","start":0,"length":1}],`+inGroup())

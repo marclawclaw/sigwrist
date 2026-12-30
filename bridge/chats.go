@@ -8,12 +8,15 @@ import (
 )
 
 // Chats is one person's chats. signal-cli keeps no messages, so they are stored here.
-type Chats struct{ db *sql.DB }
+type Chats struct {
+	db    *sql.DB
+	phone func() map[ChatID]phoneChat // how they are in Signal
+}
 
 const chatSchema = `
 CREATE TABLE IF NOT EXISTS chat (
 	id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', favourite INTEGER NOT NULL DEFAULT 0, muted INTEGER NOT NULL DEFAULT 0,
-	hidden INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0
+	hidden INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0, normal INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS person (id TEXT PRIMARY KEY, number TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS person_number ON person (number);
@@ -45,7 +48,16 @@ func openChats(path string) (*Chats, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Chats{db}, nil
+	// Bridges before 0.1.1 have no such column
+	var n int
+	if err = db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('chat') WHERE name = 'normal'`).Scan(&n); err == nil && n == 0 {
+		_, err = db.Exec(`ALTER TABLE chat ADD COLUMN normal INTEGER NOT NULL DEFAULT 0`)
+	}
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &Chats{db: db, phone: func() map[ChatID]phoneChat { return nil }}, nil
 }
 
 // What a message is, apart from text
@@ -79,6 +91,7 @@ type Entry struct {
 	Mention, Read bool
 	Expires       int64 // seconds, 0 for never
 	GoneAt        int64 // when it disappears, 0 while that is not known
+	Reply         bool  // Mention is only for a reply to the person. Not stored.
 	Came          int64 // for sorting: At, but never later than when it came in, whatever the sender's clock says
 }
 
@@ -189,18 +202,41 @@ func (c *Chats) due(before int64) ([]*Entry, error) {
 
 // ChatInfo is what is known about a chat apart from its messages.
 type ChatInfo struct {
-	ID               ChatID
-	Name             string
-	Favourite, Muted bool
-	Hidden           bool // blocked or archived
-	Expires          int64
-	Unread           int
+	ID      ChatID
+	Name    string
+	Choice  string     // what somebody chose on the web page, see asInSignal
+	Phone   *phoneChat // how the chat is in Signal, nil if that is not known
+	Hidden  bool       // blocked or archived
+	Expires int64
+	Unread  int
 }
 
-const infoQuery = `SELECT c.id, COALESCE(NULLIF(c.name, ''), p.name, ''), c.favourite, c.muted, c.hidden, c.expires,
+// What somebody can choose for a chat on the web page. Everything but asInSignal overrides Signal.
+const (
+	asInSignal      = ""
+	choiceNormal    = "normal"
+	choiceFavourite = "favourite"
+	choiceMuted     = "muted" // and hidden from the watch
+)
+
+// first says whether the chat belongs above the recent ones.
+func (i *ChatInfo) first() bool {
+	return i.Choice == choiceFavourite || i.Choice == asInSignal && i.Phone != nil && i.Phone.Pinned
+}
+
+// off says whether the chat is not for the watch at all.
+func (i *ChatInfo) off() bool { return i.Choice == choiceMuted || i.Hidden }
+
+// quiet says whether the chat is muted in Signal, and that counts.
+func (i *ChatInfo) quiet() bool {
+	return i.Choice == asInSignal && i.Phone != nil && i.Phone.muted()
+}
+
+const infoQuery = `SELECT c.id, COALESCE(NULLIF(c.name, ''), p.name, ''), c.favourite, c.muted, c.normal, c.hidden, c.expires,
 	(SELECT COUNT(*) FROM message m WHERE m.chat = c.id AND m.read = 0) FROM chat c LEFT JOIN person p ON c.id = 'u:' || p.id `
 
 func (c *Chats) infos(query string, args ...any) (out []*ChatInfo, err error) {
+	phone := c.phone()
 	rows, err := c.db.Query(infoQuery+query, args...)
 	if err != nil {
 		return nil, err
@@ -208,8 +244,20 @@ func (c *Chats) infos(query string, args ...any) (out []*ChatInfo, err error) {
 	defer rows.Close()
 	for rows.Next() {
 		i := &ChatInfo{}
-		if err = rows.Scan(&i.ID, &i.Name, &i.Favourite, &i.Muted, &i.Hidden, &i.Expires, &i.Unread); err != nil {
+		var favourite, muted, normal bool
+		if err = rows.Scan(&i.ID, &i.Name, &favourite, &muted, &normal, &i.Hidden, &i.Expires, &i.Unread); err != nil {
 			return nil, err
+		}
+		switch {
+		case muted:
+			i.Choice = choiceMuted
+		case favourite:
+			i.Choice = choiceFavourite
+		case normal:
+			i.Choice = choiceNormal
+		}
+		if p, ok := phone[i.ID]; ok {
+			i.Phone = &p
 		}
 		out = append(out, i)
 	}
@@ -225,6 +273,9 @@ func (c *Chats) info(chat ChatID) (*ChatInfo, error) {
 		return found[0], nil
 	}
 	i := &ChatInfo{ID: chat}
+	if p, ok := c.phone()[chat]; ok {
+		i.Phone = &p
+	}
 	if who, ok := chat.person(); ok {
 		i.Name = c.personName(who)
 	}
@@ -241,9 +292,10 @@ func (c *Chats) last(chat ChatID, limit int) ([]*Entry, error) {
 }
 
 // choose stores what somebody set on the web page.
-func (c *Chats) choose(chat ChatID, favourite, muted bool) error {
-	_, err := c.db.Exec(`INSERT INTO chat (id, favourite, muted) VALUES (?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET favourite = excluded.favourite, muted = excluded.muted`, chat, favourite, muted)
+func (c *Chats) choose(chat ChatID, choice string) error {
+	_, err := c.db.Exec(`INSERT INTO chat (id, favourite, muted, normal) VALUES (?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET favourite = excluded.favourite, muted = excluded.muted, normal = excluded.normal`,
+		chat, choice == choiceFavourite, choice == choiceMuted, choice == choiceNormal)
 	return err
 }
 
