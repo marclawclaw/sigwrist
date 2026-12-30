@@ -101,8 +101,8 @@ bridge's log.
 3. Tap **Install the watch app** and choose the Pebble app. That copy knows the address of your bridge. Open it on the watch
    and type the six digits it shows into the page. You can also get the watch app from the [Pebble appstore](https://apps.repebble.com/1d8486d1b02c4333a771f634):
    then first enter the address of your bridge in its settings in the Pebble app.
-4. Android: install the Android app from the page, or [with Obtainium](#android-app-with-obtainium), and tap **Connect this phone**. Allow it to run in the background. Then
-   mute Signal in the Pebble app's notification settings, or every message shows up twice on the watch.
+4. Android: [install the Android app with Obtainium](#android-app-with-obtainium), then tap **Connect this phone** on the page. Allow the
+   app to run in the background. Then mute Signal in the Pebble app's notification settings, or every message shows up twice on the watch.
 5. Tap **Send a test message**.
 
 The page can also sign out all other browsers, and remove a lost watch or phone.
@@ -112,8 +112,8 @@ devices as well: a linked device can't take itself off that list. If you lose th
 
 ### Android app with Obtainium
 
-The app is not on Google Play. [Obtainium](https://github.com/ImranR98/Obtainium) installs it from GitHub and tells you about
-new versions. With Obtainium on your phone, tap this there:
+The app is not on Google Play. We recommend [Obtainium](https://github.com/ImranR98/Obtainium): it installs the app from GitHub and
+tells you about new versions. With Obtainium on your phone, tap this there:
 
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/sigwrist)
 
@@ -122,8 +122,11 @@ new versions. With Obtainium on your phone, tap this there:
 2. Tap **Install**. Android asks once whether Obtainium may install apps.
 3. Open your bridge's page on the phone and tap **Connect this phone**.
 
-If you installed the app from your bridge before, you can add it to Obtainium in the same way and stay connected, as long as the
-bridge uses the ready-made image. Update the bridge first, then the app.
+**Without Obtainium,** choose **Download the APK** on your bridge's page. With the ready-made image that is the very same file as in
+the GitHub release of that version, with the same signature. But nothing tells you about updates: after updating the bridge,
+download it again. You can add it to Obtainium later in the same way as above and stay connected.
+
+Either way, update the bridge first, then the app.
 
 Obtainium only looks after the Android app. The watch app comes from your bridge's page or the Pebble appstore.
 

@@ -71,7 +71,10 @@
 		<ul id="phones" class="rows"></ul>
 		<div id="android" hidden>
 			<p data-t="android_text"></p>
-			<a id="apk" class="button second" href="/get/sigwrist.apk" data-t="android_get" hidden></a>
+			<div id="get-android" hidden>
+				<a class="button second" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/sigwrist" data-t="android_obtainium"></a>
+				<p class="hint"><span data-t="android_why"></span> <span id="apk" hidden><span data-t="android_same"></span> <a href="/get/sigwrist.apk" data-t="android_get"></a></span></p>
+			</div>
 			<button id="connect-phone" data-t="android_connect"></button>
 			<button id="in-browser" class="second" data-t="in_browser" hidden></button>
 		</div>

@@ -143,4 +143,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" sigwrist.apk sigwrist.pbw --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Sigwrist ${GITHUB_REF_NAME#v}" \
-            --notes "Image: \`$REPO:${GITHUB_REF_NAME#v}\`. It brings the watch app and the Android app along: install both from your bridge's web page. \`sigwrist.pbw\` is for the appstore, it asks for the address of your bridge."
+            --notes "Image: \`$REPO:${GITHUB_REF_NAME#v}\`. Update your bridge first. Android app: with Obtainium, see the README (your bridge's web page has the same file). Watch app: from your bridge's web page or the Pebble appstore. \`sigwrist.pbw\` is for the appstore, it asks for the address of your bridge."

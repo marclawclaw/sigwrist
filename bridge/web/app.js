@@ -10,7 +10,7 @@ const TEXT = {
 		code_sent: 'If this number is linked here, a code is now in your Note to Self.', signin_code: 'Code from Note to Self', sign_in: 'Sign in',
 		watch: 'Watch', watch_text: 'Open Sigwrist on the watch and enter the six digits it shows.', watch_get: 'Install the watch app', watch_code: 'Digits on the watch', watch_connect: 'Connect',
 		watch_connected: 'Your watch is connected.', in_app: 'Connecting your watch…', test: 'Send a test message', test_sent: 'On its way to your watch.',
-		phone: 'Phone', android_text: 'With the Android app, new messages open on your watch by themselves.', android_get: 'Download the Android app', android_connect: 'Connect this phone', in_browser: 'Continue in the browser',
+		phone: 'Phone', android_text: 'With the Android app, new messages open on your watch by themselves.', android_obtainium: 'Get the Android app with Obtainium', android_why: 'Recommended: Obtainium, a separate app, installs it from GitHub and tells you about updates.', android_same: 'This bridge has the same app too, but you won’t hear about updates:', android_get: 'Download the APK', android_connect: 'Connect this phone', in_browser: 'Continue in the browser',
 		elsewhere: 'Without Android, Signal’s own notifications reach your watch as before. Open Sigwrist there to answer: the new message is in front.',
 		push: 'Notifications from this page', push_text: 'Only for a device without Signal, or you get every message twice.', push_install: 'Add this page to your Home Screen and open it from there. Then you can turn on notifications.',
 		push_on: 'Turn on', push_off: 'Turn off', push_denied: 'Your browser blocks notifications for this page.',
@@ -40,7 +40,7 @@ const TEXT = {
 		code_sent: 'Falls diese Nummer hier verknüpft ist, steht jetzt ein Code in deiner Notiz an mich.', signin_code: 'Code aus der Notiz an mich', sign_in: 'Anmelden',
 		watch: 'Uhr', watch_text: 'Öffne Sigwrist auf der Uhr und gib die sechs Ziffern ein, die sie zeigt.', watch_get: 'Uhren-App installieren', watch_code: 'Ziffern auf der Uhr', watch_connect: 'Verbinden',
 		watch_connected: 'Deine Uhr ist verbunden.', in_app: 'Deine Uhr wird verbunden …', test: 'Testnachricht schicken', test_sent: 'Unterwegs zu deiner Uhr.',
-		phone: 'Handy', android_text: 'Mit der Android-App öffnen sich neue Nachrichten von selbst auf der Uhr.', android_get: 'Android-App herunterladen', android_connect: 'Dieses Handy verbinden', in_browser: 'Im Browser weitermachen',
+		phone: 'Handy', android_text: 'Mit der Android-App öffnen sich neue Nachrichten von selbst auf der Uhr.', android_obtainium: 'Android-App mit Obtainium holen', android_why: 'Empfohlen: Obtainium, eine eigene App, installiert sie von GitHub und meldet Updates.', android_same: 'Dieselbe App gibt es auch von dieser Bridge, aber ohne Hinweis auf Updates:', android_get: 'APK herunterladen', android_connect: 'Dieses Handy verbinden', in_browser: 'Im Browser weitermachen',
 		elsewhere: 'Ohne Android kommen die Mitteilungen von Signal wie bisher auf die Uhr. Zum Antworten öffnest du dort Sigwrist: Die neue Nachricht ist gleich zu sehen.',
 		push: 'Mitteilungen von dieser Seite', push_text: 'Nur für ein Gerät ohne Signal, sonst kommt jede Nachricht doppelt.', push_install: 'Leg diese Seite auf den Home-Bildschirm und öffne sie von dort. Dann kannst du Mitteilungen einschalten.',
 		push_on: 'Einschalten', push_off: 'Ausschalten', push_denied: 'Dein Browser blockiert Mitteilungen dieser Seite.',
@@ -145,7 +145,8 @@ async function refresh() {
 	show('pbw', !pebble && me.files.includes('sigwrist.pbw'));
 	show('android', android);
 	show('elsewhere', !android);
-	show('apk', !pebble && me.files.includes('sigwrist.apk'));
+	show('get-android', !pebble);
+	show('apk', me.files.includes('sigwrist.apk'));
 	show('connect-phone', !pebble);
 	show('in-browser', !!pebble);
 	const s = me.settings;
